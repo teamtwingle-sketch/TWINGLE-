@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
-import { Heart, X, Undo, Zap, Star, MapPin, Check, MessageCircle } from 'lucide-react';
+import { Heart, X, Undo, Zap, Star, MapPin, Check, MessageCircle, Instagram } from 'lucide-react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import { toast } from 'react-toastify';
@@ -346,6 +346,30 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                                     "{selectedUser.bio}"
                                 </p>
                             </div>
+
+                            {/* Instagram Link */}
+                            {selectedUser.instagram_handle && (
+                                <div className="mt-6 p-4 rounded-2xl bg-gradient-to-r from-pink-50 via-rose-50 to-purple-50 border border-pink-100 flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white shadow-xs">
+                                            <Instagram size={20} strokeWidth={2.3} />
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] font-black text-rose-600 uppercase tracking-wider block">Instagram</span>
+                                            <span className="text-sm font-bold text-slate-800">@{selectedUser.instagram_handle.replace(/^@/, '')}</span>
+                                        </div>
+                                    </div>
+                                    <a
+                                        href={`https://instagram.com/${selectedUser.instagram_handle.replace(/^@/, '')}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="px-3.5 py-2 bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white text-xs font-bold rounded-xl shadow-xs hover:opacity-90 transition-opacity flex items-center gap-1"
+                                    >
+                                        View ↗
+                                    </a>
+                                </div>
+                            )}
 
                             {/* Basic Details only as per requirements for Discovery */}
                             <div className="mt-8 p-4 bg-brand-primary/5 rounded-2xl border border-brand-primary/10">

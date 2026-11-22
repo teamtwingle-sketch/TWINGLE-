@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../api/client';
-import { ChevronLeft, MapPin, MessageCircle, ChevronRight, Check, Heart, X } from 'lucide-react';
+import { ChevronLeft, MapPin, MessageCircle, ChevronRight, Check, Heart, X, Instagram, ExternalLink } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-toastify';
 
@@ -12,6 +12,7 @@ const PublicProfile = () => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
+    const [showInstagramModal, setShowInstagramModal] = useState(false);
 
     useEffect(() => {
         const fetchUser = async () => {
@@ -160,6 +161,46 @@ const PublicProfile = () => {
                     )}
                 </div>
 
+                {/* Instagram Profile Section */}
+                {user.instagram_handle && (
+                    <div className="mb-8 p-4 rounded-3xl bg-gradient-to-r from-pink-50/90 via-rose-50/90 to-purple-50/90 border border-pink-100/90 shadow-xs">
+                        <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white shadow-md shadow-rose-200">
+                                    <Instagram size={22} strokeWidth={2.3} />
+                                </div>
+                                <div>
+                                    <span className="text-[10px] font-black text-rose-600 uppercase tracking-widest block">Instagram Profile</span>
+                                    <h4 className="text-base font-black text-slate-900 leading-tight">
+                                        @{user.instagram_handle.replace(/^@/, '')}
+                                    </h4>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p className="text-xs text-slate-600 font-medium mb-3.5">
+                            Connect and view their Instagram photos directly through Twingle!
+                        </p>
+
+                        <div className="flex gap-2.5">
+                            <button
+                                onClick={() => setShowInstagramModal(true)}
+                                className="flex-1 py-3 px-3 bg-white text-slate-800 text-xs font-black rounded-xl border border-slate-200/80 shadow-xs hover:bg-slate-50 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                            >
+                                <Instagram size={14} className="text-rose-500" /> View on Platform
+                            </button>
+                            <a
+                                href={`https://instagram.com/${user.instagram_handle.replace(/^@/, '')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 py-3 px-3 bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white text-xs font-black rounded-xl shadow-md shadow-rose-200 hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                            >
+                                Open Instagram <ExternalLink size={13} />
+                            </a>
+                        </div>
+                    </div>
+                )}
+
                 {/* Bio */}
                 <div className="mb-8">
                     <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">About Me</h3>
@@ -184,6 +225,99 @@ const PublicProfile = () => {
                 </div>
             </div>
             </div>
+
+            {/* In-Platform Instagram Viewer Modal */}
+            <AnimatePresence>
+                {showInstagramModal && user.instagram_handle && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+                        onClick={() => setShowInstagramModal(false)}
+                    >
+                        <motion.div
+                            initial={{ y: 100, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            exit={{ y: 100, opacity: 0 }}
+                            transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                            className="bg-white w-full max-w-md rounded-t-[2.5rem] sm:rounded-[2.5rem] overflow-hidden shadow-2xl max-h-[90vh] flex flex-col"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            {/* Modal Header */}
+                            <div className="p-5 pb-4 bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white flex items-center justify-between">
+                                <div className="flex items-center gap-2.5">
+                                    <Instagram size={22} strokeWidth={2.5} />
+                                    <h3 className="font-black text-lg">Instagram Profile</h3>
+                                </div>
+                                <button
+                                    onClick={() => setShowInstagramModal(false)}
+                                    className="w-8 h-8 rounded-full bg-black/20 hover:bg-black/30 flex items-center justify-center text-white transition-colors"
+                                >
+                                    <X size={18} strokeWidth={2.5} />
+                                </button>
+                            </div>
+
+                            {/* Profile Header Inside Modal */}
+                            <div className="p-6 pb-4 border-b border-slate-100 flex items-center gap-4 bg-slate-50/50">
+                                <div className="relative">
+                                    <div className="w-16 h-16 rounded-full p-0.5 bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888]">
+                                        <img
+                                            src={activePhoto}
+                                            className="w-full h-full object-cover rounded-full border-2 border-white"
+                                            alt=""
+                                        />
+                                    </div>
+                                    <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#e1306c] text-white flex items-center justify-center border-2 border-white shadow-xs">
+                                        <Instagram size={12} strokeWidth={2.5} />
+                                    </div>
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <h4 className="font-black text-lg text-slate-900 truncate">{user.first_name}</h4>
+                                    <p className="text-sm font-bold text-rose-500">@{user.instagram_handle.replace(/^@/, '')}</p>
+                                    <p className="text-xs text-slate-500 font-medium">Twingle Linked Account</p>
+                                </div>
+                            </div>
+
+                            {/* In-Platform Viewer Body */}
+                            <div className="p-6 flex-1 overflow-y-auto space-y-5">
+                                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 text-center">
+                                    <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-tr from-amber-400 via-rose-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-rose-200">
+                                        <Instagram size={28} />
+                                    </div>
+                                    <h5 className="font-black text-slate-900 text-lg mb-1">
+                                        @{user.instagram_handle.replace(/^@/, '')}
+                                    </h5>
+                                    <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto mb-5 font-medium">
+                                        View photos, stories, and connect with {user.first_name} directly on Instagram.
+                                    </p>
+
+                                    <div className="space-y-2.5">
+                                        <a
+                                            href={`https://instagram.com/${user.instagram_handle.replace(/^@/, '')}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="w-full py-3.5 bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white font-bold rounded-xl shadow-lg shadow-pink-200 hover:opacity-95 active:scale-98 transition-all flex items-center justify-center gap-2 text-sm"
+                                        >
+                                            <Instagram size={18} /> Open in Instagram App
+                                        </a>
+
+                                        <button
+                                            onClick={() => {
+                                                navigator.clipboard?.writeText(`https://instagram.com/${user.instagram_handle.replace(/^@/, '')}`);
+                                                toast.success("Instagram link copied!");
+                                            }}
+                                            className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 active:scale-98 transition-all text-xs"
+                                        >
+                                            Copy Profile Link
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

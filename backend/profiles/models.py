@@ -65,6 +65,7 @@ class Profile(models.Model):
     is_verified = models.BooleanField(default=False)
 
     bio = models.TextField(blank=True, max_length=500)
+    instagram_handle = models.CharField(max_length=50, blank=True, default='')
     
     interests = models.ManyToManyField(Interest, blank=True)
     

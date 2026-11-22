@@ -36,7 +36,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         model = Profile
         fields = (
             'id', 'first_name', 'dob', 'age', 'gender', 'interested_in',
-            'district', 'height_cm', 'relationship_intents', 'bio',
+            'district', 'height_cm', 'relationship_intents', 'bio', 'instagram_handle',
             'interests', 'interest_ids', 'photos', 'is_premium', 'premium_expiry', 'is_staff',
             'is_verified', 'verification_status', 'verification_image'
         )
@@ -88,7 +88,7 @@ class BasicProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
         fields = (
-            'id', 'first_name', 'age', 'gender', 'district', 'bio', 'photos', 'is_verified', 'is_matched', 'has_liked'
+            'id', 'first_name', 'age', 'gender', 'district', 'bio', 'instagram_handle', 'photos', 'is_verified', 'is_matched', 'has_liked'
         )
 
     def get_is_matched(self, obj):

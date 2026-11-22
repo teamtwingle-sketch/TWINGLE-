@@ -97,6 +97,7 @@ class DiscoveryView(views.APIView):
                 "age": c_profile.age,
                 "district": c_profile.district,
                 "bio": c_profile.bio,
+                "instagram_handle": getattr(c_profile, 'instagram_handle', ''),
                 "photos": [p.image.url for p in c.photos.all()],
                 "score": score
             }

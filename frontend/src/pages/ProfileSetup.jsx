@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../api/client';
 import { toast } from 'react-toastify';
-import { Camera, Save, LogOut, ChevronDown, X, Check, Clock, UploadCloud } from 'lucide-react';
+import { Camera, Save, LogOut, ChevronDown, X, Check, Clock, UploadCloud, Instagram, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const compressImage = (file, maxWidth = 1000, maxHeight = 1000, quality = 0.85) => {
@@ -64,8 +64,7 @@ const ProfileSetup = () => {
         bio: '',
         relationship_intents: [],
         height_cm: '',
-        relationship_intents: [],
-        height_cm: '',
+        instagram_handle: '',
         photos: [],
         verification_attempts: 0 // New field to track attempts
     });
@@ -187,6 +186,7 @@ const ProfileSetup = () => {
                 interested_in: res.data.interested_in || 'female',
                 district: res.data.district || 'ernakulam',
                 relationship_intents: Array.isArray(res.data.relationship_intents) ? res.data.relationship_intents : [],
+                instagram_handle: res.data.instagram_handle || '',
                 photos: res.data.photos || [],
                 verification_attempts: res.data.verification_attempts || 0
             });
@@ -225,6 +225,15 @@ const ProfileSetup = () => {
         if (profile.photos && profile.photos.length === 0) return toast.warning('Please add a photo to start matching!');
 
         // Sanitize data before sending (Do not send Image URLs or read-only fields back to DRF as JSON)
+        const cleanInstagram = profile.instagram_handle
+            ? profile.instagram_handle
+                .trim()
+                .replace(/^@+/, '')
+                .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+                .replace(/\/+$/, '')
+                .trim()
+            : '';
+
         const payload = {
             first_name: profile.first_name,
             dob: profile.dob,
@@ -232,6 +241,7 @@ const ProfileSetup = () => {
             interested_in: profile.interested_in,
             district: profile.district,
             bio: profile.bio,
+            instagram_handle: cleanInstagram,
             relationship_intents: profile.relationship_intents,
             height_cm: profile.height_cm === '' ? null : profile.height_cm,
         };
@@ -463,6 +473,68 @@ const ProfileSetup = () => {
                             </div>
                         </div>
                     </div>
+                </section>
+
+                {/* Instagram Section */}
+                <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100 space-y-4">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600"></span>
+                            Instagram Profile
+                        </h2>
+                        <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white shadow-xs">
+                            <Instagram size={16} strokeWidth={2.3} />
+                        </div>
+                    </div>
+
+                    <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                        Link your Instagram account so other users on Twingle can see your Instagram profile and connect with you!
+                    </p>
+
+                    <div>
+                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Instagram Username or Profile Link</label>
+                        <div className="relative flex items-center">
+                            <div className="absolute left-4 text-slate-400 font-bold select-none text-sm flex items-center gap-1">
+                                <span>@</span>
+                            </div>
+                            <input
+                                type="text"
+                                className="w-full bg-slate-50 pl-9 pr-10 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-rose-500/20 transition-all placeholder:font-normal placeholder:text-slate-400 text-[15px]"
+                                placeholder="your_username"
+                                value={profile.instagram_handle || ''}
+                                onChange={(e) => setProfile({ ...profile, instagram_handle: e.target.value })}
+                            />
+                            {profile.instagram_handle && (
+                                <button
+                                    type="button"
+                                    onClick={() => setProfile({ ...profile, instagram_handle: '' })}
+                                    className="absolute right-3 p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200 transition-colors"
+                                    title="Clear"
+                                >
+                                    <X size={16} />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    {profile.instagram_handle && (
+                        <div className="p-3.5 bg-gradient-to-r from-pink-50 via-rose-50 to-purple-50 rounded-xl border border-pink-100 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 overflow-hidden">
+                                <span className="w-2 h-2 rounded-full bg-green-500 shrink-0"></span>
+                                <span className="text-xs font-bold text-slate-700 truncate">
+                                    instagram.com/{profile.instagram_handle.trim().replace(/^@+/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/+$/, '')}
+                                </span>
+                            </div>
+                            <a
+                                href={`https://instagram.com/${profile.instagram_handle.trim().replace(/^@+/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/+$/, '')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1 shrink-0 px-2.5 py-1.5 bg-white rounded-lg border border-rose-100 shadow-xs"
+                            >
+                                Test Link <ExternalLink size={12} />
+                            </a>
+                        </div>
+                    )}
                 </section>
 
                 {/* Verification Section */}
