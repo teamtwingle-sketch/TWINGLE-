@@ -74,13 +74,13 @@ const PublicProfile = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-20 relative overflow-x-hidden">
-            
-            {/* Back Button */}
-            <button onClick={() => navigate(-1)} className="absolute top-6 left-4 z-50 w-10 h-10 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center text-white active:scale-95 transition-transform"><ChevronLeft size={24} strokeWidth={3} /></button>
+        <div className="min-h-screen bg-slate-50 pb-20 relative overflow-x-hidden flex justify-center">
+            <div className="w-full max-w-xl min-h-screen bg-white md:shadow-xl relative md:border-x md:border-slate-200/60 flex flex-col">
+                {/* Back Button */}
+                <button onClick={() => navigate(-1)} className="absolute top-6 left-4 z-50 w-10 h-10 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center text-white active:scale-95 transition-transform"><ChevronLeft size={24} strokeWidth={3} /></button>
 
-            {/* Photo Carousel */}
-            <div className="relative h-[65vh] w-full bg-slate-900 overflow-hidden">
+                {/* Photo Carousel */}
+                <div className="relative h-[65vh] w-full bg-slate-900 overflow-hidden">
                 <AnimatePresence mode='wait'>
                     <motion.img
                         key={currentPhotoIndex}
@@ -182,6 +182,7 @@ const PublicProfile = () => {
                         </div>
                     </div>
                 </div>
+            </div>
             </div>
         </div>
     );

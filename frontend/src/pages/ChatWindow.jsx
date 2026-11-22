@@ -515,6 +515,7 @@ const ChatWindow = () => {
 
             {/* Header - Fixed & Stable */}
             <header className="shrink-0 h-[60px] px-4 bg-white border-b border-slate-200 shadow-md flex items-center justify-between z-20 safe-top">
+                <div className="max-w-4xl mx-auto w-full flex items-center justify-between">
                 <div className="flex items-center gap-2">
                     <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-full hover:bg-slate-100 text-slate-700 transition-colors active:scale-95 touch-manipulation">
                         <ChevronLeft size={24} strokeWidth={2.5} />
@@ -576,6 +577,7 @@ const ChatWindow = () => {
                         </AnimatePresence>
                     </div>
                 </div>
+                </div>
             </header>
 
             {/* Chat Body - Flexible & Scrollable */}
@@ -597,7 +599,7 @@ const ChatWindow = () => {
                     </div>
                 )}
 
-                <div className="space-y-4 pb-8">
+                <div className="space-y-4 pb-8 max-w-4xl mx-auto w-full">
                     {messages.map((msg, idx) => {
                         // Handle Call Notifications
                         if (msg.message_type === 'call') {
@@ -709,6 +711,7 @@ const ChatWindow = () => {
 
             {/* Input Area - Pinned to Bottom via Flex */}
             <div className="shrink-0 bg-white border-t border-slate-100 pb-safe z-30 relative shadow-[0_-1px_10px_rgba(0,0,0,0.03)] w-full">
+                <div className="max-w-4xl mx-auto w-full">
                 {replyTo && (
                     <div className="flex justify-between items-center mb-0 bg-slate-50 p-2.5 mx-3 mt-2 rounded-xl border border-slate-200">
                         <div className="flex flex-col text-xs">
@@ -741,6 +744,7 @@ const ChatWindow = () => {
                     >
                         {input.trim() ? <Send size={22} className="ml-0.5" strokeWidth={2.5} /> : <Mic size={24} strokeWidth={2} />}
                     </button>
+                </div>
                 </div>
             </div>
 

@@ -278,7 +278,7 @@ export const PROGRAMMATIC_PAGES = {
       { label: 'Gold Plan (30 Days)', value: '₹199 only' },
       { label: 'Platinum (90 Days)', value: '₹499 only' },
       { label: 'Payment Method', value: 'UPI (GPay/PhonePe)' },
-      { label: 'Free Tier Swipes', value: '8 Swipes Every Day' },
+      { label: 'Free Tier Swipes', value: '6 Swipes Every Day' },
     ],
     highlightPoints: [
       {
@@ -287,7 +287,7 @@ export const PROGRAMMATIC_PAGES = {
       },
       {
         title: 'Generous Free Tier',
-        desc: 'Free members get 8 swipes every day, 6 free swipe rewinds, unlimited mutual chat, and access to the Public Lounge without spending a single rupee.'
+        desc: 'Free members get 6 swipes every day, 6 free swipe rewinds, unlimited mutual chat, and access to the Public Lounge without spending a single rupee.'
       },
       {
         title: 'Gold Tier: Maximum Freedom for ₹199',

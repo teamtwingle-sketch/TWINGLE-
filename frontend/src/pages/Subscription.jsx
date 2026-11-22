@@ -181,7 +181,7 @@ const Subscription = () => {
     const hasPlatinumPlan = plans.some(p => p.duration_days === 90 || p.name.toLowerCase().includes('platinum'));
 
     return (
-        <div className="p-6 pb-24 space-y-8">
+        <div className="p-6 pb-24 md:pb-12 space-y-8 max-w-4xl mx-auto w-full">
             <div>
                 <h1 className="text-2xl font-bold text-slate-900">Get Premium</h1>
                 {status?.is_premium ? (

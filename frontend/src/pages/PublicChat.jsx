@@ -139,8 +139,9 @@ const PublicChat = () => {
 
     return (
         <div className="flex flex-col h-full bg-[#eaeff5] relative">
-            {/* Header */}
-            <header className="px-6 py-4 bg-white/80 backdrop-blur-xl border-b border-slate-200 sticky top-0 z-20 flex items-center justify-between shadow-sm">
+            <div className="max-w-4xl mx-auto w-full h-full flex flex-col bg-white md:border-x md:border-slate-200/80 md:shadow-xs">
+                {/* Header */}
+                <header className="px-6 py-4 bg-white/80 backdrop-blur-xl border-b border-slate-200 sticky top-0 z-20 flex items-center justify-between shadow-sm">
                 <div>
                     <h1 className="text-xl font-black text-slate-800 flex items-center gap-2">
                         <Users className="text-brand-primary" size={24} />
@@ -236,6 +237,7 @@ const PublicChat = () => {
                         Text only • Swipe to reply
                     </p>
                 </div>
+            </div>
             </div>
         </div>
     );

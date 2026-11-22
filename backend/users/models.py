@@ -43,7 +43,7 @@ class User(AbstractUser):
     
     # Daily Swipe Limits
     swipes_today = models.IntegerField(default=0)
-    daily_swipe_limit = models.IntegerField(default=8) # 8 (Normal), 60 (Gold), 1000000 (Platinum)
+    daily_swipe_limit = models.IntegerField(default=6) # 6 (Normal), 60 (Gold), 1000000 (Platinum)
     last_swipe_date = models.DateField(auto_now_add=True)
     
     # Back Swipe Limits

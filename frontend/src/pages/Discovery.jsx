@@ -51,7 +51,7 @@ const SwipeCard = ({ user, onSwipe, onTap }) => {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onTap={handleTap}
-            className="absolute inset-0 m-auto w-full max-w-sm h-full max-h-[70vh] cursor-grab active:cursor-grabbing pb-8 px-4"
+            className="absolute inset-0 m-auto w-full max-w-sm md:max-w-md h-full max-h-[70vh] md:max-h-[640px] cursor-grab active:cursor-grabbing pb-8 px-4"
         >
             <div className="relative w-full h-full bg-white rounded-[32px] overflow-hidden shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-white/50 ring-1 ring-slate-900/5">
                 <img
@@ -191,6 +191,26 @@ const Discovery = ({ onMatch: propOnMatch }) => {
         handleSwipe(target.user_id, action);
     };
 
+    // Desktop keyboard swiping shortcuts
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (selectedUser) {
+                if (e.key === 'Escape') setSelectedUser(null);
+                return;
+            }
+            if (e.key === 'ArrowLeft') {
+                handleButtonSwipe('dislike');
+            } else if (e.key === 'ArrowRight') {
+                handleButtonSwipe('like');
+            } else if (e.key.toLowerCase() === 'z' || e.key === 'Backspace') {
+                handleUndo();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [currentIndex, users, selectedUser, limitReached]);
+
     if (loading) return <div className="flex-1 flex items-center justify-center font-bold text-slate-400">Finding matches...</div>;
     if (!profileCompleted) return <div className="flex-1 flex items-center justify-center font-bold text-slate-400">Redirecting to profile setup...</div>;
 
@@ -201,7 +221,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                     <Heart size={48} fill="white" className="text-transparent" />
                 </div>
                 <h2 className="text-3xl font-black text-slate-800 mb-3 tracking-tight">Out of Swipes!</h2>
-                <p className="text-slate-500 mb-8 max-w-sm px-4">You've hit your daily limit of 8 free swipes. Discover more matches and keep the connections going by grabbing a Premium tier.</p>
+                <p className="text-slate-500 mb-8 max-w-sm px-4">You've hit your daily limit of 6 free swipes. Discover more matches and keep the connections going by grabbing a Premium tier.</p>
                 <button 
                     onClick={() => navigate('/subscription')} 
                     className="bg-slate-900 border border-slate-800 text-white font-black px-10 py-4 rounded-full shadow-[0_10px_30px_rgba(0,0,0,0.15)] active:scale-95 transition-all text-sm w-full max-w-[280px] flex items-center justify-center gap-2"
@@ -250,22 +270,25 @@ const Discovery = ({ onMatch: propOnMatch }) => {
             </div>
 
             {/* Control Buttons */}
-            <div className="h-[100px] shrink-0 flex items-center justify-center gap-5 pb-6 pt-2 w-full max-w-[360px] mx-auto select-none">
+            <div className="h-[90px] shrink-0 flex items-center justify-center gap-5 pt-2 w-full max-w-[360px] mx-auto select-none">
                 <button
                     onClick={handleUndo}
                     className="w-12 h-12 flex items-center justify-center rounded-full bg-white shadow-[0_8px_20px_rgba(0,0,0,0.06)] text-yellow-500 active:scale-90 active:bg-yellow-50 transition-all active:shadow-sm"
+                    title="Undo (Z)"
                 >
                     <Undo size={22} strokeWidth={2.5} />
                 </button>
                 <button
                     onClick={() => handleButtonSwipe('dislike')}
                     className="w-[70px] h-[70px] flex items-center justify-center rounded-full border border-red-100 text-red-500 bg-white shadow-[0_10px_25px_rgba(239,68,68,0.15)] transform active:scale-90 active:bg-red-50 transition-all touch-manipulation"
+                    title="Nope (←)"
                 >
                     <X size={36} strokeWidth={3} />
                 </button>
                 <button
                     onClick={() => handleButtonSwipe('like')}
                     className="w-[70px] h-[70px] flex items-center justify-center rounded-full border border-green-100 text-green-500 bg-white shadow-[0_10px_25px_rgba(34,197,94,0.15)] transform active:scale-90 active:bg-green-50 transition-all touch-manipulation"
+                    title="Like (→)"
                 >
                     <Heart size={36} fill="currentColor" />
                 </button>
@@ -277,6 +300,13 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                 </button>
             </div>
 
+            {/* Desktop Keyboard Shortcuts Hint */}
+            <div className="hidden md:flex items-center justify-center gap-6 text-[12px] text-slate-400 font-semibold mb-3 select-none">
+                <span className="flex items-center gap-1.5"><kbd className="px-2 py-0.5 bg-white shadow-xs border border-slate-200 rounded text-[10px] text-slate-600 font-mono">←</kbd> Pass</span>
+                <span className="flex items-center gap-1.5"><kbd className="px-2 py-0.5 bg-white shadow-xs border border-slate-200 rounded text-[10px] text-slate-600 font-mono">Z</kbd> Undo</span>
+                <span className="flex items-center gap-1.5"><kbd className="px-2 py-0.5 bg-white shadow-xs border border-slate-200 rounded text-[10px] text-slate-600 font-mono">→</kbd> Like</span>
+            </div>
+
             {/* Details Modal */}
             <AnimatePresence>
                 {selectedUser && (
@@ -286,6 +316,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                         exit={{ opacity: 0, y: 100 }}
                         className="absolute inset-0 z-50 bg-white/95 backdrop-blur-xl p-6 overflow-y-auto"
                     >
+                        <div className="max-w-xl mx-auto relative pt-2">
                         <button
                             onClick={() => setSelectedUser(null)}
                             className="absolute top-4 right-4 p-2 bg-slate-100 rounded-full text-slate-500"
@@ -322,6 +353,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                                     Match with {selectedUser.first_name} to see full profile!
                                 </p>
                             </div>
+                        </div>
                         </div>
                     </motion.div>
                 )}
