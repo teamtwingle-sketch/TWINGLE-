@@ -153,7 +153,7 @@ const AppLayout = ({ children }) => {
     }, []);
 
     return (
-        <div className="flex flex-row h-[100dvh] w-full bg-slate-50 overflow-hidden font-sans">
+        <div className="flex flex-col h-[100dvh] w-full bg-slate-50 overflow-hidden font-sans">
             {/* Global Match Popup */}
             <AnimatePresence>
                 {matchPopupData && (
@@ -174,105 +174,10 @@ const AppLayout = ({ children }) => {
                 )}
             </AnimatePresence>
 
-            {/* ========================================================= */}
-            {/* DESKTOP SIDEBAR (Visible on md and larger screens >= 768px) */}
-            {/* ========================================================= */}
-            <aside className="hidden md:flex flex-col w-64 lg:w-72 xl:w-80 bg-white border-r border-slate-200/80 shrink-0 h-full select-none z-30 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
-                {/* Brand Header */}
-                <div className="h-[72px] px-6 border-b border-slate-100 flex items-center justify-between">
-                    <Link to="/" className="flex items-center gap-3 group">
-                        <div className="w-10 h-10 bg-gradient-to-br from-pink-600 to-rose-600 rounded-xl shadow-md shadow-rose-200 flex items-center justify-center transform group-hover:scale-105 active:scale-95 transition-all">
-                            <Sparkles className="text-white w-5 h-5 fill-white/90" />
-                        </div>
-                        <div>
-                            <span className="font-[900] text-[22px] tracking-tight bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent">
-                                TWINGLE
-                            </span>
-                            <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest -mt-1">
-                                Mallu Dating
-                            </span>
-                        </div>
-                    </Link>
-                    <NotificationBell />
-                </div>
-
-                {/* Profile Pill */}
-                <div className="p-4 mx-4 my-3 bg-slate-50 hover:bg-slate-100/80 rounded-2xl border border-slate-100/80 transition-colors">
-                    <Link to="/profile-setup" className="flex items-center gap-3">
-                        <div className="relative w-11 h-11 rounded-full ring-2 ring-white shadow-sm overflow-hidden bg-slate-200 shrink-0">
-                            {myPhoto ? (
-                                <img src={myPhoto} alt="My Profile" className="w-full h-full object-cover" />
-                            ) : (
-                                <div className="w-full h-full flex items-center justify-center text-slate-400">
-                                    <User size={20} />
-                                </div>
-                            )}
-                            <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Signed in</p>
-                            <p className="text-sm font-bold text-slate-800 truncate">My Profile</p>
-                        </div>
-                        <span className="text-[11px] font-bold text-brand-primary">Edit</span>
-                    </Link>
-                </div>
-
-                {/* Nav Items */}
-                <nav className="flex-1 px-4 py-2 space-y-1.5 overflow-y-auto">
-                    <DesktopNavItem to="/" icon={<Flame />} label="Discover" />
-                    <DesktopNavItem to="/matches" icon={<Star />} label="Matches" badgeCount={newMatchCount} />
-                    <DesktopNavItem to="/public-chat" icon={<Sparkles />} label="Hub Lounge" />
-                    <DesktopNavItem to="/chats" icon={<MessageCircle />} label="Messages" badgeCount={unreadCount} />
-                    <DesktopNavItem to="/profile-setup" icon={<User />} label="Profile Setup" />
-
-                    {isStaff && (
-                        <DesktopNavItem
-                            to="/admin-dashboard"
-                            icon={<ShieldAlert />}
-                            label="Admin Dashboard"
-                            badge="Staff"
-                        />
-                    )}
-                </nav>
-
-                {/* Premium Banner */}
-                <div className="p-4 border-t border-slate-100 space-y-3">
-                    <NavLink
-                        to="/subscription"
-                        className="block p-4 rounded-2xl bg-gradient-to-br from-rose-500 via-pink-500 to-amber-500 text-white shadow-lg shadow-rose-200/50 hover:shadow-xl hover:shadow-rose-300/50 active:scale-[0.98] transition-all group"
-                    >
-                        <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-xs font-black tracking-wider uppercase bg-white/20 px-2 py-0.5 rounded-full backdrop-blur-sm">
-                                ⭐ Premium
-                            </span>
-                            <Sparkles size={16} className="text-amber-200 animate-pulse" />
-                        </div>
-                        <p className="font-extrabold text-sm leading-tight group-hover:translate-x-0.5 transition-transform">
-                            Unlock Unlimited Swipes
-                        </p>
-                        <p className="text-[11px] text-white/80 mt-0.5">
-                            Gold from ₹199 • See who likes you
-                        </p>
-                    </NavLink>
-
-                    {/* Footer Legal Links */}
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-1 font-medium">
-                        <Link to="/safety" className="hover:text-slate-600 transition-colors">Safety</Link>
-                        <span>•</span>
-                        <Link to="/guidelines" className="hover:text-slate-600 transition-colors">Guidelines</Link>
-                        <span>•</span>
-                        <Link to="/privacy" className="hover:text-slate-600 transition-colors">Privacy</Link>
-                    </div>
-                </div>
-            </aside>
-
-            {/* ========================================================= */}
-            {/* MAIN APP CONTAINER (Works for both Mobile and Desktop)      */}
-            {/* ========================================================= */}
-            <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative">
-                {/* Mobile Top Header - Hidden on md and up */}
-                {!isFullScreenPage && (
-                    <header className="md:hidden h-[68px] px-5 border-b border-slate-200/60 bg-white/80 backdrop-blur-2xl sticky top-0 z-10 flex items-center justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] pt-[env(safe-area-inset-top,0px)] shrink-0">
+            {/* Top Header */}
+            {!isFullScreenPage && (
+                <header className="h-[68px] px-5 md:px-8 border-b border-slate-200/60 bg-white/80 backdrop-blur-2xl sticky top-0 z-10 flex items-center justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] pt-[env(safe-area-inset-top,0px)] shrink-0">
+                    <div className="max-w-6xl mx-auto w-full flex items-center justify-between">
                         <Link to="/" className="flex items-center gap-2">
                             <div className="w-8 h-8 bg-gradient-to-br from-pink-600 to-rose-600 rounded-[10px] shadow-sm flex items-center justify-center transform hover:scale-105 active:scale-95 transition-all">
                                 <Sparkles className="text-white w-4 h-4 fill-white/90" />
@@ -292,73 +197,36 @@ const AppLayout = ({ children }) => {
                                 PREMIUM
                             </NavLink>
                         </div>
-                    </header>
-                )}
+                    </div>
+                </header>
+            )}
 
-                {/* Main Content Area */}
-                <main className={`flex-1 overflow-y-auto flex flex-col bg-[#eaeff5] ${!isFullScreenPage ? 'pb-0' : ''}`}>
-                    {children
-                        ? React.Children.map(children, child =>
-                            React.isValidElement(child)
-                                ? React.cloneElement(child, { onMatch: handleMatchPopup })
-                                : child
-                        )
-                        : <Outlet context={{ onMatch: handleMatchPopup }} />}
-                </main>
+            {/* Main Content Area */}
+            <main className={`flex-1 overflow-y-auto flex flex-col bg-[#eaeff5] ${!isFullScreenPage ? 'pb-0' : ''}`}>
+                {children
+                    ? React.Children.map(children, child =>
+                        React.isValidElement(child)
+                            ? React.cloneElement(child, { onMatch: handleMatchPopup })
+                            : child
+                    )
+                    : <Outlet context={{ onMatch: handleMatchPopup }} />}
+            </main>
 
-                {/* Mobile Bottom Nav - Hidden on md and up */}
-                {!isFullScreenPage && (
-                    <nav className="md:hidden h-[84px] bg-white/90 backdrop-blur-3xl border-t border-slate-200/40 flex items-center justify-around px-2 pb-[env(safe-area-inset-bottom,20px)] pt-1 shadow-[0_-10px_40px_rgba(0,0,0,0.06)] z-20 shrink-0 select-none">
+            {/* Bottom Nav - Centered & Responsive for both Smartphone and Desktop */}
+            {!isFullScreenPage && (
+                <nav className="h-[84px] md:h-[72px] bg-white/90 backdrop-blur-3xl border-t border-slate-200/40 flex items-center justify-center px-2 pb-[env(safe-area-inset-bottom,20px)] md:pb-1 pt-1 shadow-[0_-10px_40px_rgba(0,0,0,0.06)] z-20 shrink-0 select-none">
+                    <div className="w-full max-w-md md:max-w-lg mx-auto flex items-center justify-around">
                         <NavItem to="/" icon={<Flame />} label="Discover" />
                         <NavItem to="/matches" icon={<Star />} label="Matches" badgeCount={newMatchCount} />
                         <NavItem to="/public-chat" icon={<Sparkles />} label="Hub" />
                         <NavItem to="/chats" icon={<MessageCircle />} label="Chats" badgeCount={unreadCount} />
                         <NavItem to="/profile-setup" icon={<User />} label="Profile" />
-                    </nav>
-                )}
-            </div>
+                    </div>
+                </nav>
+            )}
         </div>
     );
 };
-
-const DesktopNavItem = ({ to, icon, label, badgeCount, badge }) => (
-    <NavLink
-        to={to}
-        className={({ isActive }) => `
-            flex items-center justify-between px-4 py-3 rounded-2xl text-[14px] font-bold transition-all duration-200 group
-            ${isActive
-                ? 'bg-gradient-to-r from-rose-500/10 to-pink-500/10 text-brand-primary shadow-xs font-black'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }
-        `}
-    >
-        {({ isActive }) => (
-            <>
-                <div className="flex items-center gap-3.5">
-                    <div className={`transition-all duration-200 ${isActive ? 'text-brand-primary scale-110' : 'text-slate-400 group-hover:text-slate-600'}`}>
-                        {React.cloneElement(icon, {
-                            size: 22,
-                            strokeWidth: isActive ? 2.5 : 2,
-                            className: 'transition-transform'
-                        })}
-                    </div>
-                    <span className="tracking-tight">{label}</span>
-                </div>
-
-                {badgeCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500 text-[10px] font-black text-white shadow-xs">
-                        {badgeCount > 9 ? '9+' : badgeCount}
-                    </span>
-                )}
-                {badge && (
-                    <span className="px-2 py-0.5 rounded-full bg-slate-900 text-[10px] font-black text-white uppercase tracking-wider">
-                        {badge}
-                    </span>
-                )}
-            </>
-        )}
-    </NavLink>
-);
 
 const NavItem = ({ to, icon, label, badgeCount }) => (
     <NavLink
