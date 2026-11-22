@@ -1,10 +1,8 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import { toast } from 'react-toastify';
 import { Search, MoreHorizontal } from 'lucide-react';
-import { motion } from 'framer-motion';
 
 const ChatList = () => {
     const [chats, setChats] = useState([]);
@@ -14,7 +12,7 @@ const ChatList = () => {
 
     useEffect(() => {
         fetchChats();
-        const interval = setInterval(fetchChats, 3000);
+        const interval = setInterval(fetchChats, 4000);
         return () => clearInterval(interval);
     }, []);
 
@@ -31,8 +29,17 @@ const ChatList = () => {
                 }
             });
 
-            setChats(newChats);
-            prevChatsRef.current = newChats;
+            // Compare before calling setChats to avoid constant re-rendering and list flashing
+            const prev = prevChatsRef.current;
+            const hasChanged = prev.length !== newChats.length || newChats.some((nc, i) => {
+                const pc = prev[i];
+                return !pc || pc.user_id !== nc.user_id || pc.unread_count !== nc.unread_count || pc.last_msg !== nc.last_msg || pc.time !== nc.time;
+            });
+
+            if (hasChanged) {
+                setChats(newChats);
+                prevChatsRef.current = newChats;
+            }
         } catch (err) {
             console.error(err);
         }
@@ -69,11 +76,8 @@ const ChatList = () => {
 
                 {/* List */}
                 <div className="pb-20">
-                    {filteredChats.map((chat, i) => (
-                        <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.05 }}
+                    {filteredChats.map((chat) => (
+                        <div
                             key={chat.user_id}
                             onClick={() => navigate(`/chat/${chat.user_id}`)}
                             className="px-6 py-4 flex items-center gap-4 active:scale-[0.98] transition-all cursor-pointer hover:bg-slate-50 border-b border-slate-50 last:border-none group"
@@ -107,7 +111,7 @@ const ChatList = () => {
                                     )}
                                 </div>
                             </div>
-                        </motion.div>
+                        </div>
                     ))}
                 </div>
 

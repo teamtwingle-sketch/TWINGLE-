@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Send, Users, Info, X, Reply } from 'lucide-react';
 import api from '../api/client';
 import { toast } from 'react-toastify';
@@ -131,11 +131,11 @@ const PublicChat = () => {
         }
     };
 
-    const handleSwipeReply = (msg) => {
+    const handleSwipeReply = useCallback((msg) => {
         setReplyTo(msg);
         // Haptic feedback if available
         if (navigator.vibrate) navigator.vibrate(50);
-    };
+    }, []);
 
     return (
         <div className="flex flex-col h-full bg-[#eaeff5] relative">
@@ -243,7 +243,7 @@ const PublicChat = () => {
     );
 };
 
-const SwipeableMessage = ({ msg, isMe, onReply }) => {
+const SwipeableMessage = React.memo(({ msg, isMe, onReply }) => {
     const x = useMotionValue(0);
     const opacity = useTransform(x, [0, 50], [0, 1]);
     const xInput = [0, 50]; // Input range for opacity
@@ -302,6 +302,6 @@ const SwipeableMessage = ({ msg, isMe, onReply }) => {
             </motion.div>
         </div>
     );
-};
+});
 
 export default PublicChat;
