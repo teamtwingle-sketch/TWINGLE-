@@ -455,8 +455,10 @@ const ChatWindow = () => {
             if (cId) {
                 await api.post(`/calls/${cId}/answer/`).catch(() => {});
             }
-            setCallStatus('connected');
-            callStatusRef.current = 'connected';
+            if (activeCallRef.current?.open) {
+                setCallStatus('connected');
+                callStatusRef.current = 'connected';
+            }
         } catch (err) {
             console.error("Answer failed", err);
             toast.error("Could not access microphone");
@@ -1026,7 +1028,21 @@ const ChatWindow = () => {
                                 </div>
                             </div>
                             <h2 className="text-4xl font-black text-white tracking-tight mb-2">{callPartnerName}</h2>
-                            <p className="text-rose-200 font-medium tracking-wide animate-pulse">{connectionStep || (callStatus === 'incoming' ? 'Incoming Call...' : 'Calling...')}</p>
+                            {connectionStep === 'Tap to Unmute' ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        remoteAudioRef.current?.play()
+                                            .then(() => setConnectionStep('Voice Active'))
+                                            .catch(() => {});
+                                    }}
+                                    className="px-4 py-1.5 bg-white/20 hover:bg-white/30 text-white font-bold text-sm rounded-full border border-white/30 animate-pulse"
+                                >
+                                    Tap to Unmute
+                                </button>
+                            ) : (
+                                <p className="text-rose-200 font-medium tracking-wide animate-pulse">{connectionStep || (callStatus === 'incoming' ? 'Incoming Call...' : 'Calling...')}</p>
+                            )}
                         </div>
 
                         {/* Controls */}

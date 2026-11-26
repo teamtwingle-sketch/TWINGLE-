@@ -122,12 +122,12 @@ const Register = () => {
                                     localStorage.setItem('token', res.data.access);
                                     localStorage.setItem('refresh', res.data.refresh);
                                     localStorage.setItem('user_id', res.data.user_id);
-                                    localStorage.setItem('is_staff', res.data.is_staff);
+                                    localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
                                     toast.success('Welcome!');
                                     window.location.href = '/profile-setup';
                                 } catch (err) {
                                     console.error(err);
-                                    toast.error('Google Sign-Up Failed');
+                                    toast.error(err.response?.data?.error || err.response?.data?.detail || 'Google Sign-Up Failed');
                                 }
                             }}
                             onError={() => toast.error('Sign-Up Failed')}

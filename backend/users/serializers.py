@@ -15,6 +15,7 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     swipes_today = serializers.IntegerField(source='effective_swipes_today', read_only=True)
+    daily_swipe_limit = serializers.IntegerField(source='effective_daily_swipe_limit', read_only=True)
     swipe_limit_reached = serializers.BooleanField(source='is_swipe_limit_reached', read_only=True)
 
     class Meta:

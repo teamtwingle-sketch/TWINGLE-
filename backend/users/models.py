@@ -62,6 +62,14 @@ class User(AbstractUser):
         return self.email
 
     @property
+    def effective_daily_swipe_limit(self):
+        if self.has_active_premium:
+            if (self.tier or '').lower() == 'platinum' or (self.daily_swipe_limit or 0) >= 100000:
+                return 1000000
+            return max(self.daily_swipe_limit or 60, 60)
+        return 6
+
+    @property
     def effective_swipes_today(self):
         from django.utils import timezone
         if self.last_swipe_date and self.last_swipe_date < timezone.localdate():
@@ -71,9 +79,10 @@ class User(AbstractUser):
     @property
     def is_swipe_limit_reached(self):
         if self.has_active_premium:
-            return False
-        limit = self.daily_swipe_limit or 6
-        return self.effective_swipes_today >= limit
+            if (self.tier or '').lower() == 'platinum' or (self.daily_swipe_limit or 0) >= 100000:
+                return False
+            return self.effective_swipes_today >= self.effective_daily_swipe_limit
+        return self.effective_swipes_today >= 6
 
     @property
     def display_name(self):

@@ -90,12 +90,12 @@ const Login = () => {
                                     localStorage.setItem('token', res.data.access);
                                     localStorage.setItem('refresh', res.data.refresh);
                                     localStorage.setItem('user_id', res.data.user_id);
-                                    localStorage.setItem('is_staff', res.data.is_staff);
+                                    localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
                                     toast.success('Welcome!');
                                     window.location.href = '/';
                                 } catch (err) {
                                     console.error(err);
-                                    toast.error('Google Login Failed');
+                                    toast.error(err.response?.data?.error || err.response?.data?.detail || 'Google Login Failed');
                                 }
                             }}
                             onError={() => toast.error('Login Failed')}

@@ -6,8 +6,8 @@ class ApiClient {
   // Use 10.0.2.2 for Android Emulator, localhost for iOS Simulator
   // If testing on physical device, use your machine's IP address (e.g., 192.168.1.x)
   static String get baseUrl {
-    // ALWAYS use production URL for the released APK
-    return 'https://twingle.online/api';
+    // Production Railway API origin (vercel.json only serves SPA frontend)
+    return 'https://twingle-production.up.railway.app/api';
   }
 
   final Dio _dio = Dio(BaseOptions(

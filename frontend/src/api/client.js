@@ -2,7 +2,7 @@ import axios from 'axios';
 
 export const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL ||
-    (typeof window !== 'undefined' && window.location.hostname === 'twingle.online'
+    (typeof window !== 'undefined' && ['twingle.online', 'www.twingle.online'].includes(window.location.hostname)
         ? 'https://twingle-production.up.railway.app/api'
         : '/api');
 

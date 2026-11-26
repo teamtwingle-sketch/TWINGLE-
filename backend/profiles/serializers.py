@@ -18,13 +18,17 @@ class ProfileSerializer(serializers.ModelSerializer):
     interest_ids = serializers.ListField(
         child=serializers.IntegerField(), write_only=True, required=False
     )
-    photos = UserPhotoSerializer(many=True, read_only=True, source='user.photos')
+    photos = serializers.SerializerMethodField()
     is_premium = serializers.BooleanField(source='user.is_premium', read_only=True)
     premium_expiry = serializers.DateTimeField(source='user.premium_expiry', read_only=True)
     is_staff = serializers.BooleanField(source='user.is_staff', read_only=True)
     swipes_today = serializers.IntegerField(source='user.effective_swipes_today', read_only=True)
-    daily_swipe_limit = serializers.IntegerField(source='user.daily_swipe_limit', read_only=True)
+    daily_swipe_limit = serializers.IntegerField(source='user.effective_daily_swipe_limit', read_only=True)
     swipe_limit_reached = serializers.BooleanField(source='user.is_swipe_limit_reached', read_only=True)
+
+    def get_photos(self, obj):
+        qs = obj.user.photos.order_by('-is_primary', 'id')
+        return UserPhotoSerializer(qs, many=True).data
 
     def validate_dob(self, value):
         from datetime import date
@@ -85,7 +89,7 @@ class PublicProfileSerializer(ProfileSerializer):
         return Swipe.objects.filter(swiper=request.user, target=obj.user, action='like').exists()
 
 class BasicProfileSerializer(serializers.ModelSerializer):
-    photos = UserPhotoSerializer(many=True, read_only=True, source='user.photos')
+    photos = serializers.SerializerMethodField()
     is_matched = serializers.SerializerMethodField()
     has_liked = serializers.SerializerMethodField()
     
@@ -94,6 +98,10 @@ class BasicProfileSerializer(serializers.ModelSerializer):
         fields = (
             'id', 'first_name', 'age', 'gender', 'district', 'bio', 'instagram_handle', 'photos', 'is_verified', 'is_matched', 'has_liked'
         )
+
+    def get_photos(self, obj):
+        qs = obj.user.photos.order_by('-is_primary', 'id')
+        return UserPhotoSerializer(qs, many=True).data
 
     def get_is_matched(self, obj):
         request = self.context.get('request')

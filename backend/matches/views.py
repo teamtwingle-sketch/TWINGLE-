@@ -25,8 +25,7 @@ class DiscoveryView(views.APIView):
             user.last_swipe_date = today
             user.save()
 
-        is_premium = user.has_active_premium
-        limit = 1000000 if is_premium else (user.daily_swipe_limit or 6)
+        limit = user.effective_daily_swipe_limit
 
         if user.swipes_today >= limit:
             resp = response.Response([], status=status.HTTP_200_OK)
@@ -98,6 +97,7 @@ class DiscoveryView(views.APIView):
              # District
              if c_profile.district == profile.district: score += 5
              
+             ordered_photos = sorted(c.photos.all(), key=lambda p: (not p.is_primary, p.id))
              return {
                 "user_id": c.id,
                 "first_name": c_profile.first_name,
@@ -106,7 +106,7 @@ class DiscoveryView(views.APIView):
                 "bio": c_profile.bio,
                 "is_verified": c_profile.is_verified,
                 "instagram_handle": getattr(c_profile, 'instagram_handle', ''),
-                "photos": [p.image.url for p in c.photos.all()],
+                "photos": [p.image.url for p in ordered_photos],
                 "score": score,
                 "_is_demo": c.email in DEMO_EMAIL_SET,
             }
@@ -289,8 +289,7 @@ class SwipeView(views.APIView):
             user.save()
 
         # Use actual user limit
-        is_premium = user.has_active_premium
-        limit = 1000000 if is_premium else (user.daily_swipe_limit or 6)
+        limit = user.effective_daily_swipe_limit
 
         existing_swipe = Swipe.objects.filter(swiper=user, target=target_user).first()
         if not existing_swipe:
@@ -382,7 +381,7 @@ class SwipeView(views.APIView):
             "status": "success",
             "is_match": is_match,
             "match_details": match_details,
-            "limit_reached": (not is_premium) and (user.swipes_today >= limit)
+            "limit_reached": user.swipes_today >= limit
         })
 
 class UndoSwipeView(views.APIView):

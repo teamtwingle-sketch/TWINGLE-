@@ -105,9 +105,14 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const [limitReached, setLimitReached] = useState(false);
     const swipingLockRef = React.useRef(false);
 
+    const redirectTimerRef = React.useRef(null);
+
     useEffect(() => {
         checkProfile();
         fetchDiscovery();
+        return () => {
+            if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+        };
     }, []);
 
     const checkProfile = async () => {
@@ -124,7 +129,9 @@ const Discovery = ({ onMatch: propOnMatch }) => {
             if (!p.gender || !p.dob || !p.relationship_intents?.length || !p.photos?.length) {
                 setProfileCompleted(false);
                 toast.warning("Please complete your profile to start matching!");
-                setTimeout(() => window.location.href = '/profile-setup', 1500);
+                redirectTimerRef.current = setTimeout(() => {
+                    window.location.href = '/profile-setup';
+                }, 1500);
             }
         } catch (err) { }
     };
@@ -186,8 +193,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
             await api.post('/swipe/undo/');
             toast.success("Undone!");
             setLimitReached(false);
-            // Refresh to bring back the user
-            fetchDiscovery();
+            await fetchDiscovery();
             setCurrentIndex(0);
         } catch (err) {
             toast.error(err.response?.data?.error || "Cannot undo");
