@@ -38,17 +38,22 @@ const AppLayout = ({ children }) => {
         if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
     };
 
-    // Fetch My Photo on Mount / Route Change
+    // Fetch My Photo on Mount / Route Change / Profile Updates
     useEffect(() => {
         const fetchMyPhoto = async () => {
             try {
                 const res = await api.get('/profile/');
                 if (res.data.photos && res.data.photos.length > 0) {
                     setMyPhoto(getMediaUrl(res.data.photos[0].image));
+                } else {
+                    setMyPhoto(null);
                 }
             } catch (e) { }
         };
         fetchMyPhoto();
+
+        const handleProfileUpdated = () => fetchMyPhoto();
+        window.addEventListener('profile-updated', handleProfileUpdated);
 
         if (location.pathname === '/matches') {
             setNewMatchCount(0);
@@ -56,6 +61,7 @@ const AppLayout = ({ children }) => {
         if (isFullScreenPage) {
             setIncomingCall(null);
         }
+        return () => window.removeEventListener('profile-updated', handleProfileUpdated);
     }, [location.pathname, isFullScreenPage]);
 
     // Poll for unread messages & incoming calls (when outside ChatWindow)

@@ -90,13 +90,52 @@ urlpatterns = [
     path('', TemplateView.as_view(template_name='index.html')),
 ]
 
+import os
+from pathlib import Path
+from django.http import Http404, HttpResponse
 from django.views.static import serve
 from django.urls import re_path
 
-# Serve media files in development AND production (since we are not using S3/Cloud Storage)
-# Note: This is not efficient for high-traffic production but necessary for this deployment setup.
+
+def serve_media(request, path):
+    """Serve media from MEDIA_ROOT, restoring demo assets or DB-backed StoredMedia when missing on disk."""
+    clean_path = os.path.normpath(path).replace('\\', '/').lstrip('/')
+    try:
+        return serve(request, path, document_root=settings.MEDIA_ROOT)
+    except Http404:
+        try:
+            from profiles.demo_users import ensure_demo_photo_files
+            ensure_demo_photo_files()
+            media_root = Path(settings.MEDIA_ROOT).resolve()
+            candidate = (media_root / clean_path).resolve()
+            if (media_root in candidate.parents or candidate == media_root) and candidate.is_file():
+                return serve(request, path, document_root=settings.MEDIA_ROOT)
+        except Exception:
+            pass
+
+        try:
+            from profiles.models import StoredMedia
+            media_obj = StoredMedia.objects.filter(path=clean_path).first()
+            if media_obj:
+                data = bytes(media_obj.data)
+                media_root = Path(settings.MEDIA_ROOT).resolve()
+                dest = (media_root / clean_path).resolve()
+                if media_root in dest.parents or dest == media_root:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with open(dest, 'wb') as fh:
+                        fh.write(data)
+                resp = HttpResponse(data, content_type=media_obj.content_type or 'application/octet-stream')
+                resp['Content-Disposition'] = f'inline; filename="{os.path.basename(clean_path)}"'
+                return resp
+        except Exception:
+            pass
+
+        raise
+
+
+# Serve media files in development AND production (with DB/demo fallback for ephemeral containers)
 urlpatterns += [
-    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+    re_path(r'^media/(?P<path>.*)$', serve_media),
 ]
 
 if settings.DEBUG:

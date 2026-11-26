@@ -1,12 +1,41 @@
 
 from rest_framework import views, response, status, permissions, generics
 from .models import Swipe, Match
-from profiles.models import Profile
+from profiles.models import Profile, StoredMedia
 from profiles.demo_users import ensure_demo_users, ensure_demo_photo_files, is_demo_user, DEMO_EMAIL_SET
 from reports.models import Block
+from django.conf import settings
 from django.db.models import Q
 from users.models import User
+import os
 import random
+
+
+def _filter_available_photo_urls(candidates):
+    """Build a map of photo URL -> availability (on disk or backed up in StoredMedia)."""
+    media_root = str(getattr(settings, 'MEDIA_ROOT', '') or '')
+    missing_from_disk = set()
+    for c in candidates:
+        for p in c.photos.all():
+            name = getattr(p.image, 'name', '')
+            if name and not os.path.isfile(os.path.join(media_root, name)):
+                missing_from_disk.add(name.lstrip('/'))
+
+    stored_paths = set()
+    if missing_from_disk:
+        stored_paths = set(
+            StoredMedia.objects.filter(path__in=missing_from_disk).values_list('path', flat=True)
+        )
+    return media_root, stored_paths
+
+
+def _photo_is_available(photo, media_root, stored_paths):
+    name = getattr(photo.image, 'name', '')
+    if not name:
+        return False
+    if os.path.isfile(os.path.join(media_root, name)):
+        return True
+    return name.lstrip('/') in stored_paths
 
 class DiscoveryView(views.APIView):
     permission_classes = (permissions.IsAuthenticated,)
@@ -81,7 +110,7 @@ class DiscoveryView(views.APIView):
         my_intents = set(profile.relationship_intents)
         my_interests = set(profile.interests.values_list('id', flat=True))
 
-        def score_user(c):
+        def score_user(c, media_root, stored_paths):
              if not hasattr(c, 'profile'): return None
              score = 0
              c_profile = c.profile
@@ -98,6 +127,10 @@ class DiscoveryView(views.APIView):
              if c_profile.district == profile.district: score += 5
              
              ordered_photos = sorted(c.photos.all(), key=lambda p: (not p.is_primary, p.id))
+             available_photos = [
+                 p.image.url for p in ordered_photos
+                 if _photo_is_available(p, media_root, stored_paths)
+             ]
              return {
                 "user_id": c.id,
                 "first_name": c_profile.first_name,
@@ -106,26 +139,31 @@ class DiscoveryView(views.APIView):
                 "bio": c_profile.bio,
                 "is_verified": c_profile.is_verified,
                 "instagram_handle": getattr(c_profile, 'instagram_handle', ''),
-                "photos": [p.image.url for p in ordered_photos],
+                "photos": available_photos,
                 "score": score,
                 "_is_demo": c.email in DEMO_EMAIL_SET,
             }
 
+        strict_list = list(candidates)
+        media_root, stored_paths = _filter_available_photo_urls(strict_list)
         scored_results = []
-        for c in candidates:
-            res = score_user(c)
+        for c in strict_list:
+            res = score_user(c, media_root, stored_paths)
             if res: scored_results.append(res)
 
-        # Fallback: when user has no matching profiles under strict filters, show available demo users
-        if not scored_results:
-            for c in base_candidates.filter(email__in=DEMO_EMAIL_SET):
-                res = score_user(c)
+        # Fallback: when user has no matching profiles (or only photoless ones), show available demo users
+        if not scored_results or not any(r['photos'] for r in scored_results):
+            seen_ids = {r['user_id'] for r in scored_results}
+            fallback_list = list(base_candidates.filter(email__in=DEMO_EMAIL_SET).exclude(id__in=seen_ids))
+            fb_media_root, fb_stored_paths = _filter_available_photo_urls(fallback_list)
+            for c in fallback_list:
+                res = score_user(c, fb_media_root, fb_stored_paths)
                 if res:
                     scored_results.append(res)
 
-        # Prefer real matching users with photos first, then fallback/demo profiles sorted by compatibility score
+        # Always show users with working photos first, then real users before demo fallback, then compatibility score
         scored_results.sort(
-            key=lambda x: (1 if not x['_is_demo'] else 0, 1 if x['photos'] else 0, x['score']),
+            key=lambda x: (1 if x['photos'] else 0, 1 if not x['_is_demo'] else 0, x['score']),
             reverse=True
         )
         for item in scored_results:

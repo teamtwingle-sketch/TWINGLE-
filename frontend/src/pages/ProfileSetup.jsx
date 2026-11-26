@@ -35,8 +35,9 @@ const compressImage = (file, maxWidth = 1000, maxHeight = 1000, quality = 0.85) 
 
                 canvas.toBlob(
                     (blob) => {
-                        if (blob) {
-                            resolve(new File([blob], file.name, {
+                        if (blob && blob.size > 0) {
+                            const baseName = (file.name || 'photo').replace(/\.[^/.]+$/, '') || 'photo';
+                            resolve(new File([blob], `${baseName}.jpg`, {
                                 type: 'image/jpeg',
                                 lastModified: Date.now()
                             }));
@@ -78,6 +79,7 @@ const ProfileSetup = () => {
     const [capturedImage, setCapturedImage] = useState(null);
     const [capturedPreviewUrl, setCapturedPreviewUrl] = useState(null);
     const [saving, setSaving] = useState(false);
+    const [brokenPhotos, setBrokenPhotos] = useState({});
 
     useEffect(() => {
         if (!capturedImage) {
@@ -353,10 +355,11 @@ const ProfileSetup = () => {
                                     className="absolute inset-0 opacity-0 cursor-pointer z-10"
                                     accept="image/*"
                                     onChange={async (e) => {
-                                        const file = e.target.files[0];
+                                        const file = e.target.files?.[0];
+                                        e.target.value = '';
                                         if (!file) return;
                                         if (file.size > 15 * 1024 * 1024) return toast.error("Image size must be less than 15MB");
-                                        
+
                                         const toastId = toast.loading("Compressing & Uploading...");
                                         try {
                                             const compressedFile = await compressImage(file);
@@ -364,11 +367,13 @@ const ProfileSetup = () => {
                                             formData.append('image', compressedFile);
                                             formData.append('is_primary', (!profile.photos || profile.photos.length === 0));
 
-                                            await api.post('/photos/', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-                                            fetchProfile();
+                                            await api.post('/photos/', formData);
+                                            setBrokenPhotos({});
+                                            await fetchProfile();
+                                            window.dispatchEvent(new Event('profile-updated'));
                                             toast.update(toastId, { render: "Successfully uploaded", type: "success", isLoading: false, autoClose: 1500 });
                                         } catch (err) {
-                                            toast.update(toastId, { render: "Upload failed", type: "error", isLoading: false, autoClose: 1500 });
+                                            toast.update(toastId, { render: err.response?.data?.image?.[0] || err.response?.data?.detail || "Upload failed", type: "error", isLoading: false, autoClose: 2500 });
                                         }
                                     }}
                                 />
@@ -380,25 +385,36 @@ const ProfileSetup = () => {
                         )}
 
                         {profile.photos?.map((photo) => (
-                            <div key={photo.id} className="relative flex-shrink-0 w-[100px] h-[140px] rounded-3xl overflow-hidden shadow-md snap-center border-2 border-white">
-                                <img src={getMediaUrl(photo.image)} className="w-full h-full object-cover" alt="" />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 hover:opacity-100 transition-opacity flex items-end justify-center pb-2">
-                                    <button
-                                        onClick={async () => {
-                                            if (!window.confirm("Remove this photo?")) return;
-                                            try { await api.delete(`/photos/${photo.id}/`); fetchProfile(); } catch (err) { toast.error('Failed to delete'); }
-                                        }}
-                                        className="bg-red-500 text-white p-1.5 rounded-full shadow-lg active:scale-95"
-                                    >
-                                        <LogOut size={12} className="rotate-180" />
-                                    </button>
-                                </div>
+                            <div key={photo.id} className="relative flex-shrink-0 w-[100px] h-[140px] rounded-3xl overflow-hidden shadow-md snap-center border-2 border-white bg-slate-100">
+                                {brokenPhotos[photo.id] ? (
+                                    <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-rose-50 text-rose-500">
+                                        <Camera size={20} className="mb-1 opacity-70" />
+                                        <span className="text-[10px] font-bold leading-tight">Missing file</span>
+                                        <span className="text-[9px] text-rose-400 mt-0.5">Delete &amp; re-upload</span>
+                                    </div>
+                                ) : (
+                                    <img
+                                        src={getMediaUrl(photo.image)}
+                                        className="w-full h-full object-cover"
+                                        alt="Profile"
+                                        onError={() => setBrokenPhotos(prev => ({ ...prev, [photo.id]: true }))}
+                                    />
+                                )}
                                 <button
+                                    type="button"
                                     onClick={async () => {
                                         if (!window.confirm("Delete photo?")) return;
-                                        try { await api.delete(`/photos/${photo.id}/`); fetchProfile(); } catch (err) { }
+                                        try {
+                                            await api.delete(`/photos/${photo.id}/`);
+                                            await fetchProfile();
+                                            window.dispatchEvent(new Event('profile-updated'));
+                                            toast.success("Photo removed");
+                                        } catch (err) {
+                                            toast.error("Failed to delete photo");
+                                        }
                                     }}
-                                    className="absolute top-1 right-1 bg-black/40 backdrop-blur-sm text-white p-1.5 rounded-full"
+                                    className="absolute top-1.5 right-1.5 bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white p-1.5 rounded-full z-10"
+                                    title="Delete photo"
                                 >
                                     <X size={12} strokeWidth={3} />
                                 </button>

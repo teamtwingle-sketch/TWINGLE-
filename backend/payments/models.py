@@ -29,6 +29,13 @@ class PaymentRequest(models.Model):
     def __str__(self):
         return f"Payment by {self.user.email} - {self.status}"
 
+    def save(self, *args, **kwargs):
+        has_new_proof = bool(self.screenshot and not self.screenshot._committed)
+        super().save(*args, **kwargs)
+        if has_new_proof and self.screenshot:
+            from profiles.models import persist_field_file
+            persist_field_file(self.screenshot)
+
 class CouponCode(models.Model):
     code = models.CharField(max_length=50, unique=True, db_index=True)
     plan_duration_days = models.IntegerField(default=90)

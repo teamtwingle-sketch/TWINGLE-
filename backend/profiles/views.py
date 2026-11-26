@@ -66,7 +66,28 @@ class UserPhotoViewSet(viewsets.ModelViewSet):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get_queryset(self):
-        return UserPhoto.objects.filter(user=self.request.user)
+        return UserPhoto.objects.filter(user=self.request.user).order_by('-is_primary', 'id')
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    def perform_destroy(self, instance):
+        was_primary = instance.is_primary
+        user = instance.user
+        image_name = getattr(instance.image, 'name', '') if instance.image else ''
+        if instance.image:
+            try:
+                instance.image.delete(save=False)
+            except Exception:
+                pass
+        instance.delete()
+
+        if image_name:
+            from .models import StoredMedia
+            StoredMedia.objects.filter(path=image_name.lstrip('/')).delete()
+
+        if was_primary:
+            next_photo = UserPhoto.objects.filter(user=user).order_by('id').first()
+            if next_photo and not next_photo.is_primary:
+                next_photo.is_primary = True
+                next_photo.save(update_fields=['is_primary'])
