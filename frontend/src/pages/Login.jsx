@@ -9,21 +9,26 @@ import { Heart, Sparkles } from 'lucide-react';
 const Login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [submitting, setSubmitting] = useState(false);
     const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (submitting) return;
+        setSubmitting(true);
         try {
-            const res = await api.post('/auth/login/', { email, password });
+            const res = await api.post('/auth/login/', { email: email.trim(), password });
             localStorage.setItem('token', res.data.access);
             localStorage.setItem('refresh', res.data.refresh);
             localStorage.setItem('user_id', res.data.user_id);
-            localStorage.setItem('is_staff', res.data.is_staff);
+            localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
             toast.success('Welcome back!');
-            // Force reload to update App.jsx authentication state
             window.location.href = '/';
         } catch (err) {
-            toast.error('Invalid credentials');
+            const msg = err.response?.data?.detail || err.response?.data?.error || 'Invalid credentials';
+            toast.error(Array.isArray(msg) ? msg.join(', ') : msg);
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -64,9 +69,10 @@ const Login = () => {
 
                     <button
                         type="submit"
-                        className="w-full gradient-bg text-white font-bold py-4 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-[0.98]"
+                        disabled={submitting}
+                        className="w-full gradient-bg text-white font-bold py-4 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-[0.98] disabled:opacity-60"
                     >
-                        Sign In
+                        {submitting ? 'Signing In...' : 'Sign In'}
                     </button>
                 </form>
 

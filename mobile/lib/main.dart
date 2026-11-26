@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -105,7 +106,17 @@ class _WebAppScreenState extends State<WebAppScreen> {
   Widget build(BuildContext context) {
     const safeAreaColor = Color(0xFFEC4899); 
     
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) async {
+        if (didPop) return;
+        if (webViewController != null && await webViewController!.canGoBack()) {
+          await webViewController!.goBack();
+        } else {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Stack(
@@ -201,6 +212,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
               ),
           ],
         ),
+      ),
       ),
     );
   }

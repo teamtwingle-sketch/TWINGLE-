@@ -27,7 +27,7 @@ class MessageSerializer(serializers.ModelSerializer):
             return {
                 "id": obj.parent_message.id, 
                 "content": obj.parent_message.content,
-                "sender": obj.parent_message.sender.first_name
+                "sender": obj.parent_message.sender.display_name
             }
         return None
 
@@ -46,6 +46,22 @@ class ChatViewSet(viewsets.ModelViewSet):
         ).order_by('timestamp')
 
     def list(self, request, *args, **kwargs):
+        other_user_id = request.query_params.get('user_id')
+        if other_user_id:
+            try:
+                other_uid_int = int(other_user_id)
+                is_blocked = Block.objects.filter(
+                    Q(blocker=request.user, blocked_user_id=other_uid_int) |
+                    Q(blocker_id=other_uid_int, blocked_user=request.user)
+                ).exists()
+                if is_blocked:
+                    return response.Response({
+                        "messages": [],
+                        "partner_status": {"is_blocked": True}
+                    })
+            except (TypeError, ValueError):
+                return response.Response({"messages": [], "partner_status": {}})
+
         queryset = self.filter_queryset(self.get_queryset())
         serializer = self.get_serializer(queryset, many=True)
         
@@ -96,23 +112,36 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         receiver_id = request.data.get('receiver')
+        try:
+            receiver_id_int = int(receiver_id)
+        except (TypeError, ValueError):
+            return response.Response({"error": "Invalid recipient."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if receiver_id_int == request.user.id:
+            return response.Response({"error": "You cannot message yourself."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Update My Activity
+        User.objects.filter(pk=request.user.pk).update(last_activity=timezone.now())
         
         # Check for block
         is_blocked = Block.objects.filter(
-            Q(blocker=request.user, blocked_user_id=receiver_id) |
-            Q(blocker_id=receiver_id, blocked_user=request.user)
+            Q(blocker=request.user, blocked_user_id=receiver_id_int) |
+            Q(blocker_id=receiver_id_int, blocked_user=request.user)
         ).exists()
         
         if is_blocked:
              return response.Response({"error": "You cannot message this user."}, status=status.HTTP_403_FORBIDDEN)
 
         # Check if matched before allowing chat
-        is_matched = Match.objects.filter(users=request.user).filter(users__id=receiver_id).exists()
+        is_matched = Match.objects.filter(users=request.user).filter(users__id=receiver_id_int).exists()
         if not is_matched:
             return response.Response({"error": "You must match before chatting"}, status=status.HTTP_403_FORBIDDEN)
         
-        content = request.data.get('content', '')
-        if "http" in content or "@" in content:
+        content = request.data.get('content', '') or ''
+        msg_type = request.data.get('message_type', 'text')
+        if msg_type == 'text' and not content.strip():
+            return response.Response({"error": "Message cannot be empty."}, status=status.HTTP_400_BAD_REQUEST)
+        if "http" in content.lower() or "@" in content:
             return response.Response({"error": "External links and emails are not allowed for safety."}, status=status.HTTP_400_BAD_REQUEST)
 
         serializer = self.get_serializer(data=request.data)
@@ -134,6 +163,8 @@ class ChatListView(generics.ListAPIView):
     permission_classes = (permissions.IsAuthenticated,)
     
     def get(self, request):
+        from profiles.demo_users import ensure_demo_photo_files
+        ensure_demo_photo_files()
         user = request.user
         messages = ChatMessage.objects.filter(Q(sender=user) | Q(receiver=user)).order_by('-timestamp')
         
@@ -154,12 +185,22 @@ class ChatListView(generics.ListAPIView):
                 photo = other_user.photos.filter(is_primary=True).first() or other_user.photos.first()
                 last_msg = messages.filter(Q(sender_id=p_id) | Q(receiver_id=p_id)).first()
                 unread_count = ChatMessage.objects.filter(sender_id=p_id, receiver=user, is_read=False).count()
-                
+
+                if last_msg:
+                    if last_msg.message_type in ('text', 'call') and last_msg.content:
+                        last_msg_text = last_msg.content
+                    elif last_msg.message_type == 'call':
+                        last_msg_text = "Voice call"
+                    else:
+                        last_msg_text = "Voice message"
+                else:
+                    last_msg_text = ""
+
                 results.append({
                     "user_id": other_user.id,
-                    "name": profile.first_name if profile else "User",
+                    "name": other_user.display_name,
                     "photo": photo.image.url if photo and photo.image else None,
-                    "last_msg": last_msg.content if last_msg and last_msg.message_type == 'text' else "Voice message",
+                    "last_msg": last_msg_text,
                     "time": last_msg.timestamp if last_msg else None,
                     "unread_count": unread_count
                 })
@@ -175,10 +216,19 @@ from .models import Call
 from rest_framework.decorators import action
 
 class CallSerializer(serializers.ModelSerializer):
-    caller_name = serializers.ReadOnlyField(source='caller.first_name')
+    caller_name = serializers.SerializerMethodField()
+    caller_photo = serializers.SerializerMethodField()
+
     class Meta:
         model = Call
         fields = '__all__'
+
+    def get_caller_name(self, obj):
+        return obj.caller.display_name
+
+    def get_caller_photo(self, obj):
+        photo = obj.caller.photos.filter(is_primary=True).first() or obj.caller.photos.first()
+        return photo.image.url if photo and photo.image else None
 
 class CallViewSet(viewsets.ModelViewSet):
     queryset = Call.objects.all()
@@ -189,13 +239,29 @@ class CallViewSet(viewsets.ModelViewSet):
     def start(self, request):
         receiver_id = request.data.get('receiver')
         sdp_offer = request.data.get('sdp_offer')
+        try:
+            receiver_id_int = int(receiver_id)
+        except (TypeError, ValueError):
+            return response.Response({"error": "Invalid receiver."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if receiver_id_int == request.user.id:
+            return response.Response({"error": "Cannot call yourself."}, status=status.HTTP_400_BAD_REQUEST)
+
+        is_blocked = Block.objects.filter(
+            Q(blocker=request.user, blocked_user_id=receiver_id_int) |
+            Q(blocker_id=receiver_id_int, blocked_user=request.user)
+        ).exists()
+        if is_blocked:
+            return response.Response({"error": "Cannot call this user."}, status=status.HTTP_403_FORBIDDEN)
+
+        User.objects.filter(pk=request.user.pk).update(last_activity=timezone.now())
         
         # Close pending calls
         Call.objects.filter(caller=request.user, status='initiated').update(status='ended')
         
         call = Call.objects.create(
             caller=request.user,
-            receiver_id=receiver_id,
+            receiver_id=receiver_id_int,
             sdp_offer=sdp_offer,
             status='initiated'
         )
@@ -203,13 +269,13 @@ class CallViewSet(viewsets.ModelViewSet):
         # Create Chat History Item
         ChatMessage.objects.create(
             sender=request.user,
-            receiver_id=receiver_id,
+            receiver_id=receiver_id_int,
             message_type='call',
             content='Call started'
         )
         
         return response.Response(CallSerializer(call).data)
-
+        
     @action(detail=True, methods=['post'])
     def answer(self, request, pk=None):
         call = self.get_object()
@@ -234,31 +300,44 @@ class CallViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def poll(self, request):
-        # Check incoming calls (invited)
+        now = timezone.now()
+        call_id_param = request.query_params.get('call_id')
+
+        # Check newest incoming calls (invited)
         incoming = Call.objects.filter(
             receiver=request.user, 
             status='initiated', 
-            created_at__gte=timezone.now() - datetime.timedelta(seconds=45)
-        ).first()
+            created_at__gte=now - datetime.timedelta(seconds=45)
+        ).order_by('-created_at').first()
         
-        # Check updates for MY calls (initiated by me)
-        my_call = Call.objects.filter(
-            caller=request.user,
-            updated_at__gte=timezone.now() - datetime.timedelta(seconds=10)
-        ).first()
+        # Check updates for MY calls (prefer exact call_id if provided)
+        my_call_qs = Call.objects.filter(caller=request.user)
+        if call_id_param and str(call_id_param).isdigit():
+            my_call = my_call_qs.filter(id=int(call_id_param)).first()
+        else:
+            my_call = my_call_qs.filter(
+                updated_at__gte=now - datetime.timedelta(seconds=10)
+            ).order_by('-updated_at').first()
 
-        # Check updates for active calls (where I am receiver) to see if ended
-        active_incoming = Call.objects.filter(
+        # Check updates for active/recent incoming calls (where I am receiver) to see if ended
+        active_incoming_qs = Call.objects.filter(
             receiver=request.user,
-            status__in=['ended', 'rejected'],
-            updated_at__gte=timezone.now() - datetime.timedelta(seconds=10)
-        ).first()
+            status__in=['ended', 'rejected']
+        )
+        if call_id_param and str(call_id_param).isdigit():
+            active_incoming = active_incoming_qs.filter(id=int(call_id_param)).first()
+        else:
+            active_incoming = active_incoming_qs.filter(
+                updated_at__gte=now - datetime.timedelta(seconds=10)
+            ).order_by('-updated_at').first()
+            # Do not let an older ended call override a newer initiated call
+            if incoming and active_incoming and active_incoming.updated_at < incoming.created_at:
+                active_incoming = None
 
         data = {}
         if incoming:
             data['incoming'] = CallSerializer(incoming).data
         
-        # Return status updates
         if my_call:
              data['my_call'] = CallSerializer(my_call).data
         if active_incoming:
@@ -277,28 +356,14 @@ class PublicMessageSerializer(serializers.ModelSerializer):
         extra_kwargs = {'parent_message': {'write_only': True}}
 
     def get_sender_name(self, obj):
-        try:
-            if hasattr(obj.sender, 'profile') and obj.sender.profile.first_name:
-                return obj.sender.profile.first_name
-        except Exception:
-            pass
-        return obj.sender.first_name or "User"
+        return obj.sender.display_name
 
     def get_reply_to(self, obj):
         if obj.parent_message:
-            name = "User"
-            try:
-                if hasattr(obj.parent_message.sender, 'profile') and obj.parent_message.sender.profile.first_name:
-                    name = obj.parent_message.sender.profile.first_name
-                elif obj.parent_message.sender.first_name:
-                    name = obj.parent_message.sender.first_name
-            except Exception:
-                pass
-
             return {
-                "id": obj.parent_message.id, 
+                "id": obj.parent_message.id,
                 "content": obj.parent_message.content,
-                "sender_name": name
+                "sender_name": obj.parent_message.sender.display_name
             }
         return None
 
@@ -320,18 +385,18 @@ class PublicChatViewSet(viewsets.ModelViewSet):
         queryset = PublicMessage.objects.select_related('sender', 'sender__profile').order_by('-timestamp')[:100]
         serializer = self.get_serializer(queryset, many=True)
         # Reverse to show Old -> New
-        return response.Response(reversed(serializer.data))
+        return response.Response(list(reversed(serializer.data)))
 
     def create(self, request, *args, **kwargs):
-        content = request.data.get('content', '')
+        content = request.data.get('content', '') or ''
         
         # 1. Regex Validation (No URLs, No Phones)
         # Phone: Matches simplified patterns of 10-digit numbers or +91 format
         phone_pattern = r'(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}'
-        # URL: Matches http/https/www or .com types
-        url_pattern = r'(http|ftp|https):\/\/([\w_-]+(?:(?:\.[\w_-]+)+))([\w.,@?^=%&:\/~+#-]*[\w@?^=%&\/~+#-])?'
+        # URL: Matches http/https/ftp or www links case-insensitively
+        url_pattern = r'(https?:\/\/|ftp:\/\/|www\.)[^\s]+'
         
-        if re.search(url_pattern, content):
+        if re.search(url_pattern, content, re.IGNORECASE):
              return response.Response({"error": "Links are not allowed in public chat."}, status=status.HTTP_400_BAD_REQUEST)
         
         if re.search(phone_pattern, content):

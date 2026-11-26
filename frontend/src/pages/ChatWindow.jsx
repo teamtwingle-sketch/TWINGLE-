@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Send, Mic, Phone, PhoneIncoming, PhoneOff, MoreVertical, X, AlertTriangle, Ban, ChevronDown, Volume2, MicOff, Video, Image as ImageIcon, Smile, CheckCheck } from 'lucide-react';
-import api from '../api/client';
+import api, { getMediaUrl, getWsUrl } from '../api/client';
 import { toast } from 'react-toastify';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Peer } from 'peerjs';
@@ -13,6 +13,15 @@ const ICE_SERVERS = [
     { urls: 'stun:stun3.l.google.com:19302' },
     { urls: 'stun:stun4.l.google.com:19302' },
     { urls: 'stun:stun.services.mozilla.com' }
+];
+
+const REPORT_REASONS = [
+    { value: 'fake_profile', label: 'Fake Profile' },
+    { value: 'scam', label: 'Scam or Money Request' },
+    { value: 'harassment', label: 'Harassment' },
+    { value: 'abuse', label: 'Abuse' },
+    { value: 'inappropriate', label: 'Inappropriate Behavior' },
+    { value: 'other', label: 'Other' },
 ];
 
 // Memoized Message Item to prevent re-rendering all messages on every keystroke
@@ -50,7 +59,7 @@ const ChatMessageItem = React.memo(({ msg, isMe, onReply }) => {
             <div className="relative max-w-[80%] group select-none touch-pan-y">
                 {msg.reply_to && (
                     <div className="text-[10px] mb-1.5 p-2 rounded-xl bg-black/5 border-l-[3px] border-slate-400 backdrop-blur-sm">
-                        <p className="font-bold text-slate-700">{msg.reply_to.sender}</p>
+                        <p className="font-bold text-slate-700">{msg.reply_to.sender || 'Reply'}</p>
                         <p className="truncate text-slate-600 font-medium">{msg.reply_to.content}</p>
                     </div>
                 )}
@@ -84,6 +93,7 @@ const ChatMessageItem = React.memo(({ msg, isMe, onReply }) => {
 
 const ChatWindow = () => {
     const { userId } = useParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
     const myId = parseInt(localStorage.getItem('user_id'));
 
@@ -93,7 +103,7 @@ const ChatWindow = () => {
     const [input, setInput] = useState('');
     const [showSafetyMenu, setShowSafetyMenu] = useState(false);
     const [showReportModal, setShowReportModal] = useState(false);
-    const [reportReason, setReportReason] = useState('spam');
+    const [reportReason, setReportReason] = useState('fake_profile');
     const [reportExplanation, setReportExplanation] = useState('');
 
     // Call State
@@ -101,6 +111,7 @@ const ChatWindow = () => {
     const [connectionStep, setConnectionStep] = useState('');
     const [activeCallId, setActiveCallId] = useState(null);
     const [isMuted, setIsMuted] = useState(false);
+    const [incomingCallInfo, setIncomingCallInfo] = useState(null);
 
     // Refs
     const peerRef = useRef(null);
@@ -115,9 +126,15 @@ const ChatWindow = () => {
     callStatusRef.current = callStatus;
     const activeCallIdRef = useRef(null);
     activeCallIdRef.current = activeCallId;
+    const incomingCallInfoRef = useRef(null);
+    incomingCallInfoRef.current = incomingCallInfo;
     const callTimeoutRef = useRef(null);
     const showScrollButtonRef = useRef(false);
     const hasInitialScrolledRef = useRef(false);
+    const autoAcceptCallIdRef = useRef(
+        searchParams.get('acceptCall') ? parseInt(searchParams.get('acceptCall')) : null
+    );
+    const acceptCallRef = useRef(null);
 
     // Chat State
     const [partnerStatus, setPartnerStatus] = useState(null);
@@ -162,9 +179,11 @@ const ChatWindow = () => {
 
             if (res.data.partner_status) {
                 setPartnerStatus(prev => {
-                    if (prev?.is_online === res.data.partner_status.is_online &&
+                    if (
+                        prev?.is_online === res.data.partner_status.is_online &&
                         prev?.last_seen === res.data.partner_status.last_seen &&
-                        prev?.is_typing === res.data.partner_status.is_typing) {
+                        prev?.is_typing === res.data.partner_status.is_typing
+                    ) {
                         return prev;
                     }
                     return { ...prev, ...res.data.partner_status };
@@ -317,6 +336,8 @@ const ChatWindow = () => {
         callStatusRef.current = null;
         setActiveCallId(null);
         activeCallIdRef.current = null;
+        setIncomingCallInfo(null);
+        incomingCallInfoRef.current = null;
         setConnectionStep('');
         setIsMuted(false);
     };
@@ -332,7 +353,6 @@ const ChatWindow = () => {
     const setupCallEvents = (call) => {
         activeCallRef.current = call;
         call.on('stream', (remoteStream) => {
-            console.log("Received Remote Stream", remoteStream.getAudioTracks());
             setConnectionStep("Voice Active");
             setCallStatus('connected');
             callStatusRef.current = 'connected';
@@ -346,24 +366,19 @@ const ChatWindow = () => {
                 remoteAudioRef.current.srcObject = remoteStream;
                 const playPromise = remoteAudioRef.current.play();
                 if (playPromise !== undefined) {
-                    playPromise.catch(error => {
-                        console.error("Auto-play blocked", error);
+                    playPromise.catch(() => {
                         setConnectionStep("Tap to Unmute");
                     });
                 }
             }
         });
         call.on('close', () => handleEndCallLocal());
-        call.on('error', (e) => {
-            console.error("Call Error", e);
-            handleEndCallLocal();
-        });
+        call.on('error', () => handleEndCallLocal());
     };
 
     const answerPeerCall = (call, stream) => {
         if (!stream) stream = localStreamRef.current;
         if (!stream) return;
-        console.log("Answering Peer Call");
         call.answer(stream);
         setupCallEvents(call);
     };
@@ -374,12 +389,10 @@ const ChatWindow = () => {
         setConnectionStep("Calling...");
         startRingtone('outgoing');
 
-        // Pre-warm audio element within direct user gesture
         if (remoteAudioRef.current) {
             remoteAudioRef.current.play().catch(() => {});
         }
 
-        // 35s call timeout
         if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
         callTimeoutRef.current = setTimeout(() => {
             toast.info("User did not answer");
@@ -396,18 +409,18 @@ const ChatWindow = () => {
             setActiveCallId(res.data.id);
             activeCallIdRef.current = res.data.id;
 
-            if (peerRef.current) {
+            if (peerRef.current && !peerRef.current.destroyed) {
                 const call = peerRef.current.call(`mallu_user_${userId}`, stream);
-                setupCallEvents(call);
+                if (call) setupCallEvents(call);
             }
         } catch (err) {
             console.error("Call failed", err);
-            toast.error("Call failed: " + (err.message || "Microphone inaccessible"));
+            toast.error("Call failed: " + (err.response?.data?.error || err.message || "Microphone inaccessible"));
             handleEndCallLocal();
         }
     };
 
-    const acceptCall = async () => {
+    const acceptCall = async (overrideCallId = null) => {
         stopRingtone();
         if (callTimeoutRef.current) {
             clearTimeout(callTimeoutRef.current);
@@ -417,7 +430,6 @@ const ChatWindow = () => {
         callStatusRef.current = 'connecting';
         setConnectionStep("Connecting voice...");
 
-        // Pre-warm audio element within user gesture
         if (remoteAudioRef.current) {
             remoteAudioRef.current.play().catch(() => {});
         }
@@ -428,17 +440,18 @@ const ChatWindow = () => {
             });
             localStreamRef.current = stream;
 
+            const targetCallerId = incomingCallInfoRef.current?.caller || userId;
             if (activeCallRef.current) {
                 answerPeerCall(activeCallRef.current, stream);
             } else {
                 setConnectionStep("Connecting...");
-                if (peerRef.current) {
-                    const call = peerRef.current.call(`mallu_user_${userId}`, stream);
-                    setupCallEvents(call);
+                if (peerRef.current && !peerRef.current.destroyed) {
+                    const call = peerRef.current.call(`mallu_user_${targetCallerId}`, stream);
+                    if (call) setupCallEvents(call);
                 }
             }
 
-            const cId = activeCallIdRef.current || activeCallId;
+            const cId = overrideCallId || activeCallIdRef.current || activeCallId;
             if (cId) {
                 await api.post(`/calls/${cId}/answer/`).catch(() => {});
             }
@@ -450,6 +463,7 @@ const ChatWindow = () => {
             handleEndCallLocal();
         }
     };
+    acceptCallRef.current = acceptCall;
 
     const toggleMute = () => {
         if (localStreamRef.current) {
@@ -463,19 +477,28 @@ const ChatWindow = () => {
 
     const pollCalls = async () => {
         try {
-            const res = await api.get('/calls/poll/');
+            const query = activeCallIdRef.current ? `?call_id=${activeCallIdRef.current}` : '';
+            const res = await api.get(`/calls/poll/${query}`);
             const currentCallStatus = callStatusRef.current;
 
-            if (res.data.incoming && !currentCallStatus) {
-                setCallStatus('incoming');
-                callStatusRef.current = 'incoming';
-                setActiveCallId(res.data.incoming.id);
-                activeCallIdRef.current = res.data.incoming.id;
-                startRingtone('incoming');
+            if (res.data.incoming) {
+                if (!activeCallIdRef.current) {
+                    setActiveCallId(res.data.incoming.id);
+                    activeCallIdRef.current = res.data.incoming.id;
+                }
+                setIncomingCallInfo(res.data.incoming);
+                incomingCallInfoRef.current = res.data.incoming;
+
+                if (!currentCallStatus) {
+                    setCallStatus('incoming');
+                    callStatusRef.current = 'incoming';
+                    startRingtone('incoming');
+                }
             }
             if (res.data.my_call) {
                 const call = res.data.my_call;
-                if (call.status === 'active' && currentCallStatus === 'dialing') {
+                const isSameCall = !activeCallIdRef.current || call.id === activeCallIdRef.current;
+                if (isSameCall && call.status === 'active' && currentCallStatus === 'dialing') {
                     setConnectionStep("Connecting voice...");
                     stopRingtone();
                     if (callTimeoutRef.current) {
@@ -483,12 +506,16 @@ const ChatWindow = () => {
                         callTimeoutRef.current = null;
                     }
                 }
-                if (['ended', 'rejected'].includes(call.status)) {
+                if (isSameCall && ['ended', 'rejected'].includes(call.status)) {
                     handleEndCallLocal();
                 }
             }
             if (res.data.incoming_update) {
-                if (['ended', 'rejected'].includes(res.data.incoming_update.status)) {
+                const incUpdate = res.data.incoming_update;
+                if (
+                    (!activeCallIdRef.current || incUpdate.id === activeCallIdRef.current) &&
+                    ['ended', 'rejected'].includes(incUpdate.status)
+                ) {
                     handleEndCallLocal();
                 }
             }
@@ -500,68 +527,92 @@ const ChatWindow = () => {
         fetchMessages(true);
         fetchOtherUser();
 
-        // 1. PeerJS Init
-        const peer = new Peer(`mallu_user_${myId}`, {
-            debug: 1,
-            config: { iceServers: ICE_SERVERS }
-        });
+        let isUnmounting = false;
+        let peerRetryTimer = null;
+        let peerRetries = 0;
 
-        peer.on('open', (id) => console.log('My Peer ID:', id));
+        const initPeer = () => {
+            if (isUnmounting || !myId) return;
 
-        peer.on('call', (call) => {
-            console.log("Incoming Peer Call from:", call.peer);
-            activeCallRef.current = call;
-
-            setCallStatus((prev) => {
-                if (prev === 'dialing') {
-                    stopRingtone();
-                    if (callTimeoutRef.current) {
-                        clearTimeout(callTimeoutRef.current);
-                        callTimeoutRef.current = null;
-                    }
-                    answerPeerCall(call);
-                    callStatusRef.current = 'connected';
-                    return 'connected';
-                }
-                if (prev !== 'connected') {
-                    startRingtone('incoming');
-                    callStatusRef.current = 'incoming';
-                    return 'incoming';
-                }
-                return prev;
+            const peer = new Peer(`mallu_user_${myId}`, {
+                debug: 1,
+                config: { iceServers: ICE_SERVERS }
             });
-        });
 
-        peer.on('error', (err) => {
-            console.error("PeerJS Error", err);
-            if (callStatusRef.current) setConnectionStep("Connection error: " + err.type);
-        });
+            peer.on('open', () => {
+                if (autoAcceptCallIdRef.current && !callStatusRef.current) {
+                    const pendingId = autoAcceptCallIdRef.current;
+                    autoAcceptCallIdRef.current = null;
+                    setSearchParams({}, { replace: true });
+                    activeCallIdRef.current = pendingId;
+                    setActiveCallId(pendingId);
+                    acceptCallRef.current?.(pendingId);
+                }
+            });
 
-        peerRef.current = peer;
+            peer.on('call', (call) => {
+                if (callStatusRef.current === 'connected' && activeCallRef.current) {
+                    call.close();
+                    return;
+                }
+                activeCallRef.current = call;
+
+                setCallStatus((prev) => {
+                    if (prev === 'dialing' || prev === 'connecting') {
+                        stopRingtone();
+                        if (callTimeoutRef.current) {
+                            clearTimeout(callTimeoutRef.current);
+                            callTimeoutRef.current = null;
+                        }
+                        answerPeerCall(call);
+                        callStatusRef.current = 'connected';
+                        return 'connected';
+                    }
+                    if (prev !== 'connected') {
+                        startRingtone('incoming');
+                        callStatusRef.current = 'incoming';
+                        return 'incoming';
+                    }
+                    return prev;
+                });
+            });
+
+            peer.on('disconnected', () => {
+                if (!isUnmounting && !peer.destroyed) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+            });
+
+            peer.on('error', (err) => {
+                if (err.type === 'unavailable-id' && !isUnmounting && peerRetries < 2) {
+                    peerRetries += 1;
+                    try { peer.destroy(); } catch (e) {}
+                    peerRetryTimer = setTimeout(initPeer, 1200);
+                    return;
+                }
+                if (err.type === 'peer-unavailable' && callStatusRef.current === 'dialing') {
+                    // Recipient may be outside ChatWindow and will accept via global banner
+                    return;
+                }
+                if (callStatusRef.current) {
+                    setConnectionStep('Connection error: ' + err.type);
+                }
+            });
+
+            peerRef.current = peer;
+        };
+
+        initPeer();
 
         // 2. WebSocket Init
         const token = localStorage.getItem('token');
         let ws = null;
         let reconnectTimer = null;
-        let isUnmounting = false;
 
         const connectWebSocket = () => {
-            if (!token || isUnmounting) return;
-
-            const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
-            let wsUrl;
-            try {
-                if (apiBase.startsWith('http')) {
-                    const url = new URL(apiBase);
-                    const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-                    wsUrl = `${protocol}//${url.host}/ws/chat/?token=${token}`;
-                } else {
-                    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-                    wsUrl = `${protocol}//${window.location.host}/ws/chat/?token=${token}`;
-                }
-            } catch (e) {
-                wsUrl = `ws://localhost:8000/ws/chat/?token=${token}`;
-            }
+            const latestToken = localStorage.getItem('token') || token;
+            const wsUrl = getWsUrl(latestToken);
+            if (!wsUrl || isUnmounting) return;
 
             ws = new WebSocket(wsUrl);
             wsRef.current = ws;
@@ -575,11 +626,9 @@ const ChatWindow = () => {
                 try {
                     const data = JSON.parse(event.data);
 
-                    // Typing Signal
                     if (data.type === 'typing') {
                         if (data.sender_id === parseInt(userId)) {
                             setPartnerStatus(prev => ({ ...prev, is_typing: true }));
-
                             if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
                             typingTimeoutRef.current = setTimeout(() => {
                                 setPartnerStatus(prev => ({ ...prev, is_typing: false }));
@@ -588,7 +637,6 @@ const ChatWindow = () => {
                         return;
                     }
 
-                    // Chat Message
                     if (data.message) {
                         const newMsg = data.message;
                         const partnerId = parseInt(userId);
@@ -645,17 +693,19 @@ const ChatWindow = () => {
             isUnmounting = true;
             clearInterval(interval);
             if (reconnectTimer) clearTimeout(reconnectTimer);
+            if (peerRetryTimer) clearTimeout(peerRetryTimer);
             if (ws) ws.close();
             stopRingtone();
             handleEndCallLocal();
-            peer.destroy();
+            if (peerRef.current) {
+                try { peerRef.current.destroy(); } catch (e) {}
+            }
         };
     }, [userId, myId]);
 
     const handleInput = (e) => {
         setInput(e.target.value);
 
-        // WS Typing Signal
         const now = Date.now();
         if (now - lastTypedRef.current > 1000) {
             lastTypedRef.current = now;
@@ -672,6 +722,7 @@ const ChatWindow = () => {
         const text = input.trim();
         if (!text) return;
 
+        const currentReplyTo = replyTo;
         const tempId = Date.now() + Math.floor(Math.random() * 1000);
         const tempMsg = {
             id: tempId,
@@ -681,19 +732,26 @@ const ChatWindow = () => {
             timestamp: new Date().toISOString(),
             is_read: false,
             message_type: 'text',
-            reply_to: replyTo ? { id: replyTo.id, content: replyTo.content, sender: replyTo.sender } : null
+            reply_to: currentReplyTo ? {
+                id: currentReplyTo.id,
+                content: currentReplyTo.content,
+                sender: currentReplyTo.sender === myId ? 'You' : (otherUser?.first_name || 'User')
+            } : null
         };
 
-        const currentReplyTo = replyTo;
         setInput('');
         setReplyTo(null);
 
-        // Optimistic Add
         setMessages(prev => [...prev, tempMsg]);
         setTimeout(() => scrollToBottom(true), 40);
 
         try {
-            const payload = { receiver: userId, content: text, message_type: 'text', parent_message: currentReplyTo?.id };
+            const payload = {
+                receiver: userId,
+                content: text,
+                message_type: 'text',
+                parent_message: currentReplyTo?.id && currentReplyTo.id < 1000000000000 ? currentReplyTo.id : null
+            };
             const res = await api.post('/messages/', payload);
             const realMsg = res.data;
 
@@ -710,22 +768,36 @@ const ChatWindow = () => {
             if (!e.response || e.response.status >= 500) {
                 console.warn("Message sent with warnings:", e);
             } else {
-                toast.error("Send failed");
+                const errMsg = e.response?.data?.error || e.response?.data?.detail || "Send failed";
+                toast.error(errMsg);
                 setInput(text);
             }
         }
     };
 
     const handleReport = async () => {
-        await api.post('/report/', { reported_user: userId, reason: reportReason, explanation: reportExplanation });
-        setShowReportModal(false);
-        toast.success("User reported");
+        try {
+            await api.post('/report/', {
+                reported_user: userId,
+                reason: reportReason,
+                explanation: reportExplanation
+            });
+            setShowReportModal(false);
+            setReportExplanation('');
+            toast.success("User reported");
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to submit report");
+        }
     };
 
     const handleBlock = async () => {
-        if (window.confirm("Are you sure you want to block this user?")) {
+        if (!window.confirm("Are you sure you want to block this user?")) return;
+        try {
             await api.post('/block/', { blocked_user: userId });
+            toast.info("User blocked");
             navigate('/matches');
+        } catch (err) {
+            toast.error("Failed to block user");
         }
     };
 
@@ -734,6 +806,13 @@ const ChatWindow = () => {
         const diff = (new Date() - new Date(d)) / 60000;
         return diff < 60 ? `${Math.floor(diff)}m ago` : 'offline';
     };
+
+    const partnerAvatarUrl = getMediaUrl(otherUser?.photos?.[0]?.image, 'https://via.placeholder.com/150');
+    const callPartnerName = (incomingCallInfo && callStatus === 'incoming' ? incomingCallInfo.caller_name : null) || otherUser?.first_name || 'User';
+    const callPartnerPhoto = getMediaUrl(
+        incomingCallInfo && callStatus === 'incoming' ? incomingCallInfo.caller_photo : otherUser?.photos?.[0]?.image,
+        'https://via.placeholder.com/150'
+    );
 
     return (
         <div className="fixed inset-0 w-full h-full bg-[#eaeff5] z-50 flex flex-col overflow-hidden supports-[height:100dvh]:h-[100dvh]">
@@ -750,14 +829,17 @@ const ChatWindow = () => {
             <header className="shrink-0 h-[60px] px-4 bg-white border-b border-slate-200 shadow-md flex items-center justify-between z-20 safe-top">
                 <div className="max-w-4xl mx-auto w-full flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                        <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-full hover:bg-slate-100 text-slate-700 transition-colors active:scale-95 touch-manipulation">
+                        <button
+                            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/chats'))}
+                            className="p-2 -ml-2 rounded-full hover:bg-slate-100 text-slate-700 transition-colors active:scale-95 touch-manipulation"
+                        >
                             <ChevronLeft size={24} strokeWidth={2.5} />
                         </button>
 
                         <div className="flex items-center gap-3 cursor-pointer touch-manipulation" onClick={() => navigate(`/profile/${userId}`)}>
                             <div className="relative">
                                 <img
-                                    src={otherUser?.photos?.[0]?.image ? (otherUser.photos[0].image.startsWith('http') ? otherUser.photos[0].image : `http://127.0.0.1:8000${otherUser.photos[0].image}`) : 'https://via.placeholder.com/150'}
+                                    src={partnerAvatarUrl}
                                     className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100 shadow-md"
                                     alt=""
                                 />
@@ -892,7 +974,11 @@ const ChatWindow = () => {
                     )}
 
                     <div className="flex items-end gap-2.5 p-3 w-full">
-                        <button className="p-3 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-2xl transition-all active:scale-95 shrink-0 touch-manipulation">
+                        <button
+                            type="button"
+                            onClick={() => toast.info("Photo sharing in chat coming soon!")}
+                            className="p-3 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-2xl transition-all active:scale-95 shrink-0 touch-manipulation"
+                        >
                             <ImageIcon size={24} strokeWidth={2} />
                         </button>
 
@@ -927,7 +1013,7 @@ const ChatWindow = () => {
                         className="fixed inset-0 z-[60] bg-slate-900 flex flex-col items-center justify-between py-12"
                     >
                         <div className="absolute inset-0 overflow-hidden">
-                            <img src={otherUser?.photos?.[0]?.image ? (otherUser.photos[0].image.startsWith('http') ? otherUser.photos[0].image : `http://127.0.0.1:8000${otherUser.photos[0].image}`) : 'https://via.placeholder.com/150'} className="w-full h-full object-cover opacity-30 blur-3xl scale-125" alt="" />
+                            <img src={callPartnerPhoto} className="w-full h-full object-cover opacity-30 blur-3xl scale-125" alt="" />
                             <div className="absolute inset-0 bg-black/40" />
                         </div>
 
@@ -936,10 +1022,10 @@ const ChatWindow = () => {
                             <div className="relative mb-6">
                                 <div className="absolute inset-0 bg-white/20 rounded-full animate-ping opacity-50" />
                                 <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white/20 shadow-2xl relative z-10">
-                                    <img src={otherUser?.photos?.[0]?.image ? (otherUser.photos[0].image.startsWith('http') ? otherUser.photos[0].image : `http://127.0.0.1:8000${otherUser.photos[0].image}`) : 'https://via.placeholder.com/150'} className="w-full h-full object-cover" alt="" />
+                                    <img src={callPartnerPhoto} className="w-full h-full object-cover" alt="" />
                                 </div>
                             </div>
-                            <h2 className="text-4xl font-black text-white tracking-tight mb-2">{otherUser?.first_name}</h2>
+                            <h2 className="text-4xl font-black text-white tracking-tight mb-2">{callPartnerName}</h2>
                             <p className="text-rose-200 font-medium tracking-wide animate-pulse">{connectionStep || (callStatus === 'incoming' ? 'Incoming Call...' : 'Calling...')}</p>
                         </div>
 
@@ -956,11 +1042,11 @@ const ChatWindow = () => {
 
                                     <div className="text-white/30 text-xs font-black uppercase flex flex-col items-center gap-1 animate-pulse">
                                         <ChevronDown size={20} className="animate-bounce" />
-                                        Swipe
+                                        Tap
                                     </div>
 
                                     <div className="flex flex-col items-center gap-3">
-                                        <button onClick={acceptCall} className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center text-white shadow-xl hover:bg-green-600 transition-transform active:scale-95 animate-[bounce_1s_infinite]">
+                                        <button onClick={() => acceptCall()} className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center text-white shadow-xl hover:bg-green-600 transition-transform active:scale-95 animate-[bounce_1s_infinite]">
                                             <PhoneIncoming size={32} />
                                         </button>
                                         <span className="text-white text-xs font-bold uppercase tracking-widest">Accept</span>
@@ -1005,11 +1091,11 @@ const ChatWindow = () => {
                             className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl"
                         >
                             <h3 className="font-bold text-xl mb-4 text-slate-800">Report User</h3>
-                            <div className="space-y-3 mb-4">
-                                {['spam', 'harassment', 'fake', 'other'].map(r => (
-                                    <label key={r} className="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition-colors">
-                                        <input type="radio" name="reason" value={r} checked={reportReason === r} onChange={(e) => setReportReason(e.target.value)} className="accent-rose-500 w-5 h-5" />
-                                        <span className="capitalize font-medium text-slate-700">{r}</span>
+                            <div className="space-y-2.5 mb-4 max-h-60 overflow-y-auto">
+                                {REPORT_REASONS.map(r => (
+                                    <label key={r.value} className="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition-colors">
+                                        <input type="radio" name="reason" value={r.value} checked={reportReason === r.value} onChange={(e) => setReportReason(e.target.value)} className="accent-rose-500 w-5 h-5" />
+                                        <span className="font-medium text-slate-700 text-sm">{r.label}</span>
                                     </label>
                                 ))}
                             </div>

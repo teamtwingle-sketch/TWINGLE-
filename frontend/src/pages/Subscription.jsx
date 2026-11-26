@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import { toast } from 'react-toastify';
-import { Check, Upload, QrCode as QrIcon, Gift, Sparkles } from 'lucide-react';
+import { Check, Upload, QrCode as QrIcon, Gift, Sparkles, Download } from 'lucide-react';
 import QRCode from 'react-qr-code';
 
 const Subscription = () => {
@@ -9,6 +9,7 @@ const Subscription = () => {
     const [selectedPlan, setSelectedPlan] = useState(null);
     const [screenshot, setScreenshot] = useState(null);
     const [status, setStatus] = useState(null);
+    const [submitting, setSubmitting] = useState(false);
 
     // Coupon / Redeem Code State
     const [couponCode, setCouponCode] = useState('');
@@ -21,17 +22,18 @@ const Subscription = () => {
     }, []);
 
     const fetchStatus = async () => {
-        try { 
-            const res = await api.get('/payments/status/'); 
-            setStatus(res.data); 
+        try {
+            const res = await api.get('/payments/status/');
+            setStatus(res.data);
         } catch (e) { }
     };
 
     const fetchPlans = async () => {
         try {
             const res = await api.get('/plans/');
-            setPlans(res.data);
-            if (res.data.length > 0) setSelectedPlan(res.data[0].id);
+            const list = Array.isArray(res.data) ? res.data : [];
+            setPlans(list);
+            if (list.length > 0) setSelectedPlan(list[0].id);
         } catch (err) {
             toast.error('Failed to load plans');
         }
@@ -59,12 +61,15 @@ const Subscription = () => {
     };
 
     const handleSubmit = async () => {
+        if (submitting) return;
+        if (!selectedPlan) return toast.error('Please select a plan');
         if (!screenshot) return toast.error('Please upload payment screenshot');
 
         const formData = new FormData();
         formData.append('screenshot', screenshot);
         formData.append('plan', selectedPlan);
 
+        setSubmitting(true);
         try {
             await api.post('/payments/submit/', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
@@ -73,20 +78,29 @@ const Subscription = () => {
             setScreenshot(null);
             fetchStatus();
         } catch (err) {
-            toast.error('Failed to submit payment');
+            const data = err.response?.data;
+            const errMsg = Array.isArray(data)
+                ? data.join(', ')
+                : (data?.detail || data?.error || (data ? Object.values(data).flat().join(', ') : null));
+            toast.error(errMsg || 'Failed to submit payment');
+        } finally {
+            setSubmitting(false);
         }
     };
 
-    const downloadQR = () => {
-        const svg = document.getElementById("qr-code-svg");
+    const downloadQR = (planOverrideId = null) => {
+        const svg = document.getElementById('qr-code-svg');
         if (!svg) return;
 
         try {
             const scale = 2;
             const svgData = new XMLSerializer().serializeToString(svg);
-            const canvas = document.createElement("canvas");
-            const ctx = canvas.getContext("2d");
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
             const img = new Image();
+
+            const targetId = planOverrideId ?? selectedPlan;
+            const plan = plans.find(p => p.id === targetId);
 
             img.onload = () => {
                 const padding = 20 * scale;
@@ -95,44 +109,34 @@ const Subscription = () => {
                 canvas.width = (img.width * scale) + (padding * 2);
                 canvas.height = (img.height * scale) + (padding * 2) + headerHeight;
 
-                ctx.fillStyle = "white";
+                ctx.fillStyle = 'white';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-                const plan = plans.find(p => p.id === selectedPlan);
                 if (plan) {
                     ctx.font = `bold ${16 * scale}px sans-serif`;
-                    ctx.fillStyle = "black";
-                    ctx.textAlign = "center";
+                    ctx.fillStyle = 'black';
+                    ctx.textAlign = 'center';
                     ctx.fillText(`Twingle ${plan.name} Plan`, canvas.width / 2, 30 * scale);
                 }
 
                 ctx.drawImage(img, padding, headerHeight + padding, img.width * scale, img.height * scale);
 
-                const jpgUrl = canvas.toDataURL("image/jpeg", 1.0);
+                const jpgUrl = canvas.toDataURL('image/jpeg', 1.0);
 
-                const link = document.createElement("a");
+                const link = document.createElement('a');
                 link.href = jpgUrl;
-                link.download = `twingle-${plan?.name.toLowerCase()}-qr.jpg`;
+                link.download = `twingle-${(plan?.name || 'plan').toLowerCase()}-qr.jpg`;
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
+                toast.info('QR Code downloaded!');
             };
 
-            img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgData);
-        } catch (e) { console.error("Download failed", e); }
-    };
-
-    useEffect(() => {
-        if (status?.is_premium || status?.payment_status === 'pending') return;
-
-        if (selectedPlan && plans.length > 0) {
-            const timer = setTimeout(() => {
-                downloadQR();
-                toast.info("QR Code downloaded!");
-            }, 500);
-            return () => clearTimeout(timer);
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData);
+        } catch (e) {
+            console.error('Download failed', e);
         }
-    }, [selectedPlan, status]);
+    };
 
     const renderRedeemSection = () => (
         <div className="bg-gradient-to-br from-rose-50 via-white to-pink-50 p-6 rounded-3xl border-2 border-rose-100 shadow-sm space-y-4">
@@ -178,7 +182,12 @@ const Subscription = () => {
         </div>
     );
 
-    const hasPlatinumPlan = plans.some(p => p.duration_days === 90 || p.name.toLowerCase().includes('platinum'));
+    const hasPlatinumPlan = plans.some(p => p.duration_days === 90 || (p.name || '').toLowerCase().includes('platinum'));
+    const selectedPlanObj = plans.find(p => p.id === selectedPlan);
+    const upiAmount = selectedPlanObj ? Math.round(Number(selectedPlanObj.price) || 0) : 0;
+    const upiQrValue = selectedPlanObj
+        ? `upi://pay?pa=BHARATPE.8000846077@fbpe&pn=${encodeURIComponent(`TWINGLE ${selectedPlanObj.name.toUpperCase()} PLAN`)}&am=${upiAmount}&cu=INR`
+        : '';
 
     return (
         <div className="p-6 pb-24 md:pb-12 space-y-8 max-w-4xl mx-auto w-full">
@@ -190,7 +199,9 @@ const Subscription = () => {
                             <Sparkles size={18} className="text-green-700" /> Active Subscription
                         </h3>
                         <p className="text-sm mt-1">
-                            Expires in {status.days_left} days ({new Date(status.expiry).toLocaleDateString()})
+                            {status.expiry
+                                ? `Expires in ${status.days_left} days (${new Date(status.expiry).toLocaleDateString()})`
+                                : 'Active Premium Access'}
                         </p>
                     </div>
                 ) : status?.payment_status === 'pending' ? (
@@ -207,7 +218,7 @@ const Subscription = () => {
             {/* Plans List */}
             <div className="space-y-4">
                 {plans.map(plan => {
-                    const isPlatinum = plan.duration_days === 90 || plan.name.toLowerCase().includes('platinum');
+                    const isPlatinum = plan.duration_days === 90 || (plan.name || '').toLowerCase().includes('platinum');
                     return (
                         <div key={plan.id} className="space-y-4">
                             <div
@@ -234,13 +245,11 @@ const Subscription = () => {
                                 </ul>
                             </div>
 
-                            {/* Placed directly under the Platinum 90 Days Plan */}
                             {isPlatinum && renderRedeemSection()}
                         </div>
                     );
                 })}
 
-                {/* Fallback if platinum is not returned by the API list */}
                 {!hasPlatinumPlan && renderRedeemSection()}
             </div>
 
@@ -253,25 +262,25 @@ const Subscription = () => {
                 <div className="bg-white p-4 rounded-2xl w-40 mx-auto aspect-square flex items-center justify-center">
                     <QRCode
                         id="qr-code-svg"
-                        value={(() => {
-                            const plan = plans.find(p => p.id === selectedPlan);
-                            if (!plan) return '';
-                            const name = plan.name.toLowerCase();
-                            if (name.includes('gold')) {
-                                return `upi://pay?pa=BHARATPE.8000846077@fbpe&pn=TWINGLE GOLD PLAN&am=30&cu=INR`;
-                            } else if (name.includes('platinum')) {
-                                return `upi://pay?pa=BHARATPE.8000846077@fbpe&pn=TWINGLE PLATINUM&am=400&cu=INR`;
-                            }
-                            return `upi://pay?pa=BHARATPE.8000846077@fbpe&pn=TWINGLE ${plan.name.toUpperCase()}&am=${plan.price}&cu=INR`;
-                        })()}
+                        value={upiQrValue}
                         size={128}
-                        style={{ height: "auto", maxWidth: "100%", width: "100%" }}
-                        viewBox={`0 0 256 256`}
+                        style={{ height: 'auto', maxWidth: '100%', width: '100%' }}
+                        viewBox="0 0 256 256"
                     />
                 </div>
                 <p className="text-center text-[10px] text-slate-400">
-                    Scan QR and pay ₹{Math.round(plans.find(p => p.id === selectedPlan)?.price || 0)}
+                    Scan QR and pay ₹{upiAmount}
                 </p>
+                <div className="flex justify-center">
+                    <button
+                        type="button"
+                        onClick={() => downloadQR(selectedPlan)}
+                        disabled={!selectedPlanObj}
+                        className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                    >
+                        <Download size={14} /> Save QR Code
+                    </button>
+                </div>
             </div>
 
             <div className="space-y-4">
@@ -280,6 +289,7 @@ const Subscription = () => {
                     <div className="relative h-32 w-full border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 bg-white">
                         <input
                             type="file"
+                            accept="image/*"
                             className="absolute inset-0 opacity-0 cursor-pointer"
                             onChange={(e) => setScreenshot(e.target.files[0])}
                         />
@@ -297,9 +307,10 @@ const Subscription = () => {
 
             <button
                 onClick={handleSubmit}
-                className="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-lg active:scale-95 transition-all"
+                disabled={submitting}
+                className="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-lg active:scale-95 transition-all disabled:opacity-60"
             >
-                Submit Proof
+                {submitting ? 'Submitting...' : 'Submit Proof'}
             </button>
         </div>
     );

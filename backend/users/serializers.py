@@ -6,16 +6,27 @@ from .models import User
 class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
+        if self.user.status in ('perm_banned', 'temp_banned'):
+            raise serializers.ValidationError({'detail': 'Your account has been suspended.'})
         data['user_id'] = self.user.id
         data['is_staff'] = self.user.is_staff
         data['is_superuser'] = self.user.is_superuser
         return data
 
 class UserSerializer(serializers.ModelSerializer):
+    swipes_today = serializers.IntegerField(source='effective_swipes_today', read_only=True)
+    swipe_limit_reached = serializers.BooleanField(source='is_swipe_limit_reached', read_only=True)
+
     class Meta:
         model = User
-        fields = ('id', 'email', 'status', 'is_premium', 'premium_expiry')
-        read_only_fields = ('id', 'status', 'is_premium', 'premium_expiry')
+        fields = (
+            'id', 'email', 'status', 'tier', 'is_premium', 'premium_expiry',
+            'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
+        )
+        read_only_fields = (
+            'id', 'status', 'tier', 'is_premium', 'premium_expiry',
+            'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
+        )
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)

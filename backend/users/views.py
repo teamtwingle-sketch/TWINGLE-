@@ -56,12 +56,25 @@ class GoogleLoginView(views.APIView):
                 user.set_unusable_password()
                 user.save()
 
+            if user.status in ('perm_banned', 'temp_banned'):
+                return Response({'error': 'Your account has been suspended.'}, status=403)
+
+            try:
+                from profiles.models import Profile
+                profile, _ = Profile.objects.get_or_create(user=user)
+                if not profile.first_name and first_name:
+                    profile.first_name = first_name
+                    profile.save()
+            except Exception:
+                pass
+
             refresh = RefreshToken.for_user(user)
             return Response({
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
                 'user_id': user.id,
-                'is_staff': user.is_staff
+                'is_staff': user.is_staff,
+                'is_superuser': user.is_superuser
             })
         except ValueError:
             return Response({'error': 'Invalid token'}, status=400)
@@ -79,17 +92,6 @@ class UserDeleteView(views.APIView):
 class IsAdminUser(permissions.BasePermission):
     def has_permission(self, request, view):
         return request.user and (request.user.is_staff or request.user.is_superuser)
-
-class AdminStatsView(views.APIView):
-    permission_classes = [permissions.IsAuthenticated, IsAdminUser]
-
-    def get(self, request):
-        return Response({
-            "total_users": User.objects.count(),
-            "premium_users": User.objects.filter(is_premium=True).count(),
-            "pending_reports": Report.objects.filter(resolved=False).count(),
-            "pending_payments": PaymentRequest.objects.filter(status='pending').count(),
-        })
 
 class AdminUserListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]
@@ -143,21 +145,19 @@ class AdminApprovePaymentView(views.APIView):
             
             payment.status = 'approved'
             payment.save()
-            
+
             user = payment.user
-            user.is_premium = True
-            days = payment.plan.duration_days
-            user.premium_expiry = date.today() + timedelta(days=days)
-            
-            # Set Swipe Limit
-            p_name = payment.plan.name.lower()
-            if 'platinum' in p_name:
-                user.daily_swipe_limit = 100000
-            elif 'gold' in p_name:
-                user.daily_swipe_limit = 60
-            
-            user.save()
-            
+            user.activate_subscription(payment.plan.duration_days, payment.plan.name)
+
+            from .models import Notification
+            Notification.objects.create(
+                user=user,
+                title=f"{payment.plan.name} Activated! 🎉",
+                body=f"Your {payment.plan.name} plan ({payment.plan.duration_days} days) is now active.",
+                type="system",
+                is_read=False
+            )
+
             return Response({"status": "approved"})
         except PaymentRequest.DoesNotExist:
             return Response(status=404)
@@ -182,17 +182,19 @@ class AdminStatsView(views.APIView):
     def get(self, request):
         total_users = User.objects.count()
         new_users_today = User.objects.filter(date_joined__date=date.today()).count()
+        premium_users = User.objects.filter(is_premium=True).count()
+        pending_reports = Report.objects.filter(resolved=False).count()
+        pending_payments = PaymentRequest.objects.filter(status='pending').count()
         
         from profiles.models import Profile
         verified_users = Profile.objects.filter(is_verified=True).count()
         pending_verifications = Profile.objects.filter(verification_status='pending').count()
         
-        # Revenue Calculation (Approximation based on approved payments)
-        # Assuming we don't change plan prices often
+        # Revenue Calculation
         total_revenue = 0
         approved_payments = PaymentRequest.objects.filter(status='approved').select_related('plan')
         for p in approved_payments:
-            total_revenue += p.plan.price
+            total_revenue += float(p.plan.price)
             
         # Gender Split
         males = Profile.objects.filter(gender='male').count()
@@ -201,6 +203,9 @@ class AdminStatsView(views.APIView):
         return Response({
             "total_users": total_users,
             "new_users_today": new_users_today,
+            "premium_users": premium_users,
+            "pending_reports": pending_reports,
+            "pending_payments": pending_payments,
             "verified_users": verified_users,
             "pending_verifications": pending_verifications,
             "total_revenue": total_revenue,
@@ -213,10 +218,11 @@ class RequestVerificationView(views.APIView):
     def post(self, request):
         user = request.user
         
-        if not user.is_premium:
+        if not user.has_active_premium:
              return Response({"error": "Blue Tick verification is for Premium users only."}, status=403)
 
-        profile = user.profile
+        from profiles.models import Profile
+        profile, _ = Profile.objects.get_or_create(user=user)
         
         if profile.verification_status == 'verified':
              return Response({"error": "Already verified"}, status=400)

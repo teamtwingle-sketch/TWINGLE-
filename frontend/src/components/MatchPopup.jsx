@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Heart, MessageCircle } from 'lucide-react';
+import { getMediaUrl } from '../api/client';
 
 const MatchPopup = ({ user, match, onClose, onChat }) => {
     return (
@@ -53,12 +54,7 @@ const MatchPopup = ({ user, match, onClose, onChat }) => {
                         className="w-24 h-24 rounded-full border-4 border-white shadow-xl overflow-hidden rotate-6"
                     >
                         <img
-                            src={(() => {
-                                const p = match.photo || match.partner_photo;
-                                if (!p) return 'https://via.placeholder.com/150';
-                                if (p.startsWith('http')) return p;
-                                return `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || ''}${p}`;
-                            })()}
+                            src={getMediaUrl(match.photo || match.partner_photo, 'https://via.placeholder.com/150')}
                             className="w-full h-full object-cover"
                             alt={match.name || match.partner_name}
                             onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=User'; }}

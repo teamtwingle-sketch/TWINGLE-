@@ -43,5 +43,8 @@ class Command(BaseCommand):
             u.set_password('Ad#.867.cat')
             u.save()
             self.stdout.write(self.style.SUCCESS('Updated superuser password to: Ad#.867.cat'))
-        
-        self.stdout.write(self.style.SUCCESS('Successfully seeded data'))
+
+        from profiles.demo_users import ensure_demo_users
+        ensure_demo_users()
+
+        self.stdout.write(self.style.SUCCESS('Successfully seeded data and demo users'))

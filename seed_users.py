@@ -59,7 +59,10 @@ def seed_data():
         if interests:
             profile.interests.set(interests[:3])
 
-    print("Data seeded successfully.")
+    from profiles.demo_users import ensure_demo_users
+    ensure_demo_users()
+
+    print("Data and demo users seeded successfully.")
 
 if __name__ == "__main__":
     seed_data()

@@ -1,5 +1,6 @@
 import os
 from datetime import date, timedelta
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import generics, permissions, status, views
 from rest_framework.response import Response
@@ -57,15 +58,17 @@ class MyPaymentStatusView(views.APIView):
 
     def get(self, request):
         user = request.user
+        is_active = user.has_active_premium
         days_left = 0
-        if user.premium_expiry:
+        if is_active and user.premium_expiry:
              expiry = user.premium_expiry.date() if hasattr(user.premium_expiry, 'date') else user.premium_expiry
-             days_left = (expiry - date.today()).days
+             days_left = max(0, (expiry - date.today()).days)
 
         current_status = {
-            "is_premium": user.is_premium,
+            "is_premium": is_active,
+            "tier": user.tier,
             "expiry": user.premium_expiry,
-            "days_left": days_left if days_left > 0 else 0,
+            "days_left": days_left,
             "payment_status": "none"
         }
         
@@ -94,60 +97,48 @@ class RedeemCouponView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Check if already redeemed in DB
-        coupon = CouponCode.objects.filter(code=code).first()
-        if coupon and coupon.is_used:
-            return Response(
-                {"error": "This coupon code has already been redeemed."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
         user = request.user
         now = timezone.now()
 
-        # Mark code as redeemed
-        if not coupon:
-            coupon = CouponCode.objects.create(code=code, plan_duration_days=90)
-        coupon.is_used = True
-        coupon.used_by = user
-        coupon.used_at = now
-        coupon.save()
+        with transaction.atomic():
+            coupon = CouponCode.objects.select_for_update().filter(code=code).first()
+            if coupon and coupon.is_used:
+                return Response(
+                    {"error": "This coupon code has already been redeemed."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
-        # Unlock 90-Day Platinum Premium Plan
-        user.is_premium = True
-        user.tier = 'platinum'
-        user.daily_swipe_limit = 1000000
-        user.daily_back_swipe_limit = 1000000
+            if not coupon:
+                coupon = CouponCode.objects.create(code=code, plan_duration_days=90)
+            coupon.is_used = True
+            coupon.used_by = user
+            coupon.used_at = now
+            coupon.save()
 
-        # If user currently has active premium, add 90 days to existing expiry
-        if user.premium_expiry and user.premium_expiry > now:
-            user.premium_expiry = user.premium_expiry + timedelta(days=90)
-        else:
-            user.premium_expiry = now + timedelta(days=90)
-        user.save()
+            # Link with Platinum SubscriptionPlan
+            plan = SubscriptionPlan.objects.filter(duration_days=90).first()
+            if not plan:
+                plan = SubscriptionPlan.objects.filter(name__icontains='platinum').first()
+            if not plan:
+                plan, _ = SubscriptionPlan.objects.get_or_create(
+                    name='Platinum',
+                    defaults={
+                        'price': 300.00,
+                        'duration_days': 90,
+                        'description': 'Unlimited Swipes, Travel Mode, 90 Days'
+                    }
+                )
 
-        # Link with Platinum SubscriptionPlan
-        plan = SubscriptionPlan.objects.filter(duration_days=90).first()
-        if not plan:
-            plan = SubscriptionPlan.objects.filter(name__icontains='platinum').first()
-        if not plan:
-            plan, _ = SubscriptionPlan.objects.get_or_create(
-                name='Platinum',
-                defaults={
-                    'price': 300.00,
-                    'duration_days': 90,
-                    'description': 'Unlimited Swipes, Travel Mode, 90 Days'
-                }
+            user.activate_subscription(90, plan.name)
+
+            # Create approved payment record for transaction history
+            PaymentRequest.objects.create(
+                user=user,
+                plan=plan,
+                transaction_id=f"REDEEM-{code}",
+                status='approved',
+                admin_note=f"Redeemed 90-day coupon code: {code}"
             )
-
-        # Create approved payment record for transaction history
-        PaymentRequest.objects.create(
-            user=user,
-            plan=plan,
-            transaction_id=f"REDEEM-{code}",
-            status='approved',
-            admin_note=f"Redeemed 90-day coupon code: {code}"
-        )
 
         expiry_date = user.premium_expiry.date() if hasattr(user.premium_expiry, 'date') else user.premium_expiry
         days_left = (expiry_date - now.date()).days

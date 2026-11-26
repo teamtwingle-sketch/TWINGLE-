@@ -2,6 +2,7 @@
 from rest_framework import views, response, status, permissions, generics
 from .models import Swipe, Match
 from profiles.models import Profile
+from profiles.demo_users import ensure_demo_users, ensure_demo_photo_files, is_demo_user, DEMO_EMAIL_SET
 from reports.models import Block
 from django.db.models import Q
 from users.models import User
@@ -13,24 +14,28 @@ class DiscoveryView(views.APIView):
     def get(self, request):
         user = request.user
         profile, created = Profile.objects.get_or_create(user=user)
-        
+        ensure_demo_users()
+
         from django.utils import timezone
-        if user.last_swipe_date < timezone.now().date():
+        User.objects.filter(pk=user.pk).update(last_activity=timezone.now())
+
+        today = timezone.localdate()
+        if user.last_swipe_date < today:
             user.swipes_today = 0
-            user.last_swipe_date = timezone.now().date()
-            # If we were using `user.save()`, but since we might not want to save prematurely, we can just save it.
+            user.last_swipe_date = today
             user.save()
 
-        is_premium = getattr(user, 'is_premium', False) or (bool(user.tier) and user.tier.lower() in ['gold', 'platinum'])
-        limit = 1000000 if is_premium else user.daily_swipe_limit
-        
-        if user.swipes_today >= limit:
-             return response.Response([], status=status.HTTP_200_OK) # returning empty list so it gracefully shows "no profiles" instead of an error crash.
+        is_premium = user.has_active_premium
+        limit = 1000000 if is_premium else (user.daily_swipe_limit or 6)
 
+        if user.swipes_today >= limit:
+            resp = response.Response([], status=status.HTTP_200_OK)
+            resp['X-Swipe-Limit-Reached'] = 'true'
+            return resp
 
         # Basic filtering logic
         # 1. Not myself
-        # 2. Not already swiped
+        # 2. Not already swiped or matched
         matches = Match.objects.filter(users=user)
         matched_ids = set()
         for m in matches:
@@ -41,15 +46,17 @@ class DiscoveryView(views.APIView):
         blocked_ids = set(Block.objects.filter(blocker=user).values_list('blocked_user_id', flat=True))
         blocked_by_ids = set(Block.objects.filter(blocked_user=user).values_list('blocker_id', flat=True))
 
-        # 1. New Candidates (Unswiped)
-        # Optimize with prefetch/select_related to avoid N+1 queries
-        candidates = User.objects.exclude(id=user.id)\
+        # Base unswiped/unmatched/unblocked active candidates
+        base_candidates = User.objects.exclude(id=user.id)\
             .exclude(id__in=swiped_ids)\
+            .exclude(id__in=matched_ids)\
             .exclude(id__in=blocked_ids)\
             .exclude(id__in=blocked_by_ids)\
             .filter(status='active')\
             .select_related('profile')\
             .prefetch_related('photos', 'profile__interests')
+
+        candidates = base_candidates
 
         # Filter by gender interest (My preference)
         if profile.interested_in == 'male':
@@ -97,26 +104,43 @@ class DiscoveryView(views.APIView):
                 "age": c_profile.age,
                 "district": c_profile.district,
                 "bio": c_profile.bio,
+                "is_verified": c_profile.is_verified,
                 "instagram_handle": getattr(c_profile, 'instagram_handle', ''),
                 "photos": [p.image.url for p in c.photos.all()],
-                "score": score
+                "score": score,
+                "_is_demo": c.email in DEMO_EMAIL_SET,
             }
 
         scored_results = []
         for c in candidates:
             res = score_user(c)
             if res: scored_results.append(res)
-            
-        # Sort by compatibility score
-        scored_results.sort(key=lambda x: x['score'], reverse=True)
-        
+
+        # Fallback: when user has no matching profiles under strict filters, show available demo users
+        if not scored_results:
+            for c in base_candidates.filter(email__in=DEMO_EMAIL_SET):
+                res = score_user(c)
+                if res:
+                    scored_results.append(res)
+
+        # Prefer real matching users with photos first, then fallback/demo profiles sorted by compatibility score
+        scored_results.sort(
+            key=lambda x: (1 if not x['_is_demo'] else 0, 1 if x['photos'] else 0, x['score']),
+            reverse=True
+        )
+        for item in scored_results:
+            item.pop('_is_demo', None)
+
         # Increased limit to 50 to ensure new users are visible
-        return response.Response(scored_results[:50])
+        resp = response.Response(scored_results[:50], status=status.HTTP_200_OK)
+        resp['X-Swipe-Limit-Reached'] = 'false'
+        return resp
 
 class MatchListView(generics.ListAPIView):
     permission_classes = (permissions.IsAuthenticated,)
     
     def get(self, request):
+        ensure_demo_photo_files()
         user = request.user
         matches = Match.objects.filter(users=user)
         
@@ -146,6 +170,7 @@ class SentLikesView(generics.ListAPIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get(self, request):
+        ensure_demo_photo_files()
         user = request.user
         
         # 1. Get everyone I liked
@@ -187,6 +212,7 @@ class ReceivedLikesView(generics.ListAPIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get(self, request):
+        ensure_demo_photo_files()
         user = request.user
         
         they_liked_me = Swipe.objects.filter(target=user, action='like')
@@ -218,7 +244,7 @@ class ReceivedLikesView(generics.ListAPIView):
             })
             
         return response.Response({
-            "is_premium": getattr(user, 'is_premium', False) or (bool(user.tier) and user.tier.lower() in ['gold', 'platinum']),
+            "is_premium": user.has_active_premium,
             "likes": results
         })
 
@@ -233,102 +259,130 @@ class SwipeView(views.APIView):
             return response.Response({"error": "Invalid data"}, status=status.HTTP_400_BAD_REQUEST)
         
         user = request.user
+        try:
+            target_id_int = int(target_id)
+        except (TypeError, ValueError):
+            return response.Response({"error": "Invalid target user"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if target_id_int == user.id:
+            return response.Response({"error": "Cannot swipe on yourself"}, status=status.HTTP_400_BAD_REQUEST)
+
+        target_user = User.objects.filter(id=target_id_int, status='active').first()
+        if not target_user:
+            return response.Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        is_blocked = Block.objects.filter(
+            Q(blocker=user, blocked_user=target_user) |
+            Q(blocker=target_user, blocked_user=user)
+        ).exists()
+        if is_blocked:
+            return response.Response({"error": "Cannot swipe on blocked user"}, status=status.HTTP_403_FORBIDDEN)
         
         # Check swipe limits
+        ensure_demo_photo_files()
         from django.utils import timezone
-        if user.last_swipe_date < timezone.now().date():
+        User.objects.filter(pk=user.pk).update(last_activity=timezone.now())
+        today = timezone.localdate()
+        if user.last_swipe_date < today:
             user.swipes_today = 0
-            user.last_swipe_date = timezone.now().date()
+            user.last_swipe_date = today
             user.save()
 
         # Use actual user limit
-        is_premium = getattr(user, 'is_premium', False) or (bool(user.tier) and user.tier.lower() in ['gold', 'platinum'])
-        limit = 1000000 if is_premium else user.daily_swipe_limit
-        
-        if user.swipes_today >= limit:
-             return response.Response({"error": f"Daily swipe limit reached. Upgrade for more."}, status=status.HTTP_403_FORBIDDEN)
+        is_premium = user.has_active_premium
+        limit = 1000000 if is_premium else (user.daily_swipe_limit or 6)
 
-        target_user = User.objects.get(id=target_id)
+        existing_swipe = Swipe.objects.filter(swiper=user, target=target_user).first()
+        if not existing_swipe:
+            if user.swipes_today >= limit:
+                return response.Response({"error": "Daily swipe limit reached. Upgrade for more."}, status=status.HTTP_403_FORBIDDEN)
+
         swipe, created = Swipe.objects.update_or_create(
             swiper=user, target=target_user,
             defaults={'action': action}
         )
-        
-        user.swipes_today += 1
-        user.save()
+
+        if created:
+            user.swipes_today += 1
+            user.save()
 
         # Check for Match
         is_match = False
         match_details = None
         
         if action == 'like':
+            if is_demo_user(target_user):
+                Swipe.objects.update_or_create(
+                    swiper=target_user, target=user,
+                    defaults={'action': 'like'}
+                )
             reverse_swipe = Swipe.objects.filter(swiper=target_user, target=user, action='like').exists()
             if reverse_swipe:
-                match = Match.objects.create()
-                match.users.add(user, target_user)
+                already_matched = Match.objects.filter(users=user).filter(users=target_user).exists()
                 is_match = True
-                
-                # Get details for popup
-                target_profile = getattr(target_user, 'profile', None)
                 target_photo = target_user.photos.filter(is_primary=True).first() or target_user.photos.first()
                 match_details = {
                     "user_id": target_user.id,
-                    "name": target_profile.first_name if target_profile else "User",
+                    "name": target_user.display_name,
                     "photo": target_photo.image.url if target_photo else None
                 }
-                
-                # Notify both users
-                from channels.layers import get_channel_layer
-                from asgiref.sync import async_to_sync
-                channel_layer = get_channel_layer()
-                
-                # Create Persistent Notifications
-                from users.models import Notification
-                Notification.objects.create(
-                    user=user,
-                    title="It's a Match! 💖",
-                    body=f"You matched with {getattr(target_user, 'profile', target_user).first_name or 'someone'}!",
-                    type="match",
-                    related_id=target_user.id
-                )
-                Notification.objects.create(
-                    user=target_user,
-                    title="It's a Match! 💖",
-                    body=f"You matched with {getattr(user, 'profile', user).first_name or 'someone'}!",
-                    type="match",
-                    related_id=user.id
-                )
 
-                # Notify Me (Swiper)
-                async_to_sync(channel_layer.group_send)(
-                    f"user_{user.id}",
-                    {
-                        "type": "match_notification",
-                        "partner_id": target_user.id,
-                        "partner_name": getattr(target_user, 'profile', user).first_name if hasattr(target_user, 'profile') else "Someone",
-                        "partner_photo": target_photo.image.url if target_photo else None,
-                        "is_initiator": True
-                    }
-                )
-                
-                # Notify Limit (Target)
-                my_photo = user.photos.filter(is_primary=True).first() or user.photos.first()
-                async_to_sync(channel_layer.group_send)(
-                    f"user_{target_user.id}",
-                    {
-                        "type": "match_notification",
-                        "partner_id": user.id,
-                        "partner_name": getattr(user, 'profile', user).first_name if hasattr(user, 'profile') else "Someone",
-                        "partner_photo": my_photo.image.url if my_photo else None,
-                        "is_initiator": False
-                    }
-                )
+                if not already_matched:
+                    match = Match.objects.create()
+                    match.users.add(user, target_user)
+
+                    # Create Persistent Notifications
+                    from users.models import Notification
+                    Notification.objects.create(
+                        user=user,
+                        title="It's a Match! 💖",
+                        body=f"You matched with {target_user.display_name}!",
+                        type="match",
+                        related_id=target_user.id
+                    )
+                    Notification.objects.create(
+                        user=target_user,
+                        title="It's a Match! 💖",
+                        body=f"You matched with {user.display_name}!",
+                        type="match",
+                        related_id=user.id
+                    )
+
+                    # Notify both users over Channels safely
+                    try:
+                        from channels.layers import get_channel_layer
+                        from asgiref.sync import async_to_sync
+                        channel_layer = get_channel_layer()
+                        if channel_layer:
+                            async_to_sync(channel_layer.group_send)(
+                                f"user_{user.id}",
+                                {
+                                    "type": "match_notification",
+                                    "partner_id": target_user.id,
+                                    "partner_name": target_user.display_name,
+                                    "partner_photo": target_photo.image.url if target_photo else None,
+                                    "is_initiator": True
+                                }
+                            )
+                            my_photo = user.photos.filter(is_primary=True).first() or user.photos.first()
+                            async_to_sync(channel_layer.group_send)(
+                                f"user_{target_user.id}",
+                                {
+                                    "type": "match_notification",
+                                    "partner_id": user.id,
+                                    "partner_name": user.display_name,
+                                    "partner_photo": my_photo.image.url if my_photo else None,
+                                    "is_initiator": False
+                                }
+                            )
+                    except Exception as e:
+                        print(f"Match WS notify error: {e}")
         
         return response.Response({
             "status": "success",
             "is_match": is_match,
             "match_details": match_details,
-            "limit_reached": user.swipes_today >= limit
+            "limit_reached": (not is_premium) and (user.swipes_today >= limit)
         })
 
 class UndoSwipeView(views.APIView):
@@ -339,13 +393,16 @@ class UndoSwipeView(views.APIView):
         from django.utils import timezone
         
         # Reset back swipe counter if new day
-        if user.last_back_swipe_date < timezone.now().date():
+        today = timezone.localdate()
+        if user.last_back_swipe_date < today:
             user.back_swipes_today = 0
-            user.last_back_swipe_date = timezone.now().date()
+            user.last_back_swipe_date = today
             user.save()
             
-        BACK_LIMITS = {'normal': 6, 'gold': 60, 'platinum': 1000000}
-        limit = BACK_LIMITS.get(user.tier, 6)
+        if user.has_active_premium:
+            limit = 1000000 if (user.tier or '').lower() == 'platinum' else 60
+        else:
+            limit = 6
         
         if user.back_swipes_today >= limit:
             return response.Response({"error": "Daily back swipe limit reached."}, status=status.HTTP_403_FORBIDDEN)
@@ -357,11 +414,11 @@ class UndoSwipeView(views.APIView):
             
         # Handle Match Reversal
         if last_swipe.action == 'like':
-             # Check if match exists
-             # We need to filter match that contains both users
-             matches = Match.objects.filter(users=user).filter(users=last_swipe.target)
-             if matches.exists():
-                 matches.first().delete()
+            matches = Match.objects.filter(users=user).filter(users=last_swipe.target)
+            if matches.exists():
+                matches.delete()
+            if is_demo_user(last_swipe.target):
+                Swipe.objects.filter(swiper=last_swipe.target, target=user).delete()
         
         last_swipe.delete()
         

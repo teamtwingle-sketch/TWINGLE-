@@ -20,6 +20,7 @@ class ReportAdmin(admin.ModelAdmin):
         for report in queryset:
             user = report.reported_user
             user.status = 'perm_banned'
+            user.is_active = False
             user.save()
             report.resolved = True
             report.save()

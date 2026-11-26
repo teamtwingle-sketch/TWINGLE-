@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import api from '../api/client';
+import api, { getMediaUrl } from '../api/client';
 import { toast } from 'react-toastify';
 import { Camera, Save, LogOut, ChevronDown, X, Check, Clock, UploadCloud, Instagram, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -76,6 +76,18 @@ const ProfileSetup = () => {
     const streamRef = useRef(null);
     const [isCameraOpen, setIsCameraOpen] = useState(false);
     const [capturedImage, setCapturedImage] = useState(null);
+    const [capturedPreviewUrl, setCapturedPreviewUrl] = useState(null);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (!capturedImage) {
+            setCapturedPreviewUrl(null);
+            return;
+        }
+        const url = URL.createObjectURL(capturedImage);
+        setCapturedPreviewUrl(url);
+        return () => URL.revokeObjectURL(url);
+    }, [capturedImage]);
 
     const startCamera = async () => {
         try {
@@ -182,9 +194,13 @@ const ProfileSetup = () => {
             const res = await api.get('/profile/');
             setProfile({
                 ...res.data,
+                first_name: res.data.first_name || '',
+                dob: res.data.dob || '',
+                bio: res.data.bio || '',
                 gender: res.data.gender || 'male',
                 interested_in: res.data.interested_in || 'female',
                 district: res.data.district || 'ernakulam',
+                height_cm: res.data.height_cm ?? '',
                 relationship_intents: Array.isArray(res.data.relationship_intents) ? res.data.relationship_intents : [],
                 instagram_handle: res.data.instagram_handle || '',
                 photos: res.data.photos || [],
@@ -206,6 +222,7 @@ const ProfileSetup = () => {
     };
 
     const handleSave = async () => {
+        if (saving) return;
         if (!profile.first_name) return toast.error('First Name is required');
         if (!profile.gender) return toast.error('Gender is required');
         if (!profile.dob) return toast.error('Date of Birth is required');
@@ -224,7 +241,6 @@ const ProfileSetup = () => {
         if (!profile.relationship_intents || profile.relationship_intents.length === 0) return toast.error('Select at least one intent');
         if (profile.photos && profile.photos.length === 0) return toast.warning('Please add a photo to start matching!');
 
-        // Sanitize data before sending (Do not send Image URLs or read-only fields back to DRF as JSON)
         const cleanInstagram = profile.instagram_handle
             ? profile.instagram_handle
                 .trim()
@@ -240,14 +256,19 @@ const ProfileSetup = () => {
             gender: profile.gender,
             interested_in: profile.interested_in,
             district: profile.district,
-            bio: profile.bio,
+            bio: profile.bio || '',
             instagram_handle: cleanInstagram,
             relationship_intents: profile.relationship_intents,
-            height_cm: profile.height_cm === '' ? null : profile.height_cm,
+            height_cm: profile.height_cm === '' || profile.height_cm === null ? null : profile.height_cm,
         };
 
+        setSaving(true);
         try {
-            await api.patch('/profile/', payload);
+            const res = await api.patch('/profile/', payload);
+            setProfile(prev => ({
+                ...prev,
+                instagram_handle: res.data?.instagram_handle ?? cleanInstagram
+            }));
             toast.success('Profile updated successfully!');
         } catch (err) {
             console.error("Profile update error:", err);
@@ -255,6 +276,8 @@ const ProfileSetup = () => {
                 Object.values(err.response.data).flat().join(', ') :
                 'Failed to update profile';
             toast.error(errorMsg || 'Failed to update profile');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -262,6 +285,7 @@ const ProfileSetup = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('refresh');
         localStorage.removeItem('user_id');
+        localStorage.removeItem('is_staff');
         window.location.href = '/';
     };
 
@@ -357,7 +381,7 @@ const ProfileSetup = () => {
 
                         {profile.photos?.map((photo) => (
                             <div key={photo.id} className="relative flex-shrink-0 w-[100px] h-[140px] rounded-3xl overflow-hidden shadow-md snap-center border-2 border-white">
-                                <img src={photo.image} className="w-full h-full object-cover" alt="" />
+                                <img src={getMediaUrl(photo.image)} className="w-full h-full object-cover" alt="" />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 hover:opacity-100 transition-opacity flex items-end justify-center pb-2">
                                     <button
                                         onClick={async () => {
@@ -596,7 +620,7 @@ const ProfileSetup = () => {
                                         <div className="space-y-4">
                                             <div className="relative rounded-2xl overflow-hidden aspect-[3/4]">
                                                 {/* Display Blob Preview */}
-                                                <img src={URL.createObjectURL(capturedImage)} className="w-full h-full object-cover" alt="Preview" />
+                                                {capturedPreviewUrl && <img src={capturedPreviewUrl} className="w-full h-full object-cover" alt="Preview" />}
                                             </div>
                                             <div className="flex gap-2">
                                                 <button onClick={retakePhoto} className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl">
@@ -669,10 +693,11 @@ const ProfileSetup = () => {
                 <div className="pt-4 space-y-4">
                     <button
                         onClick={handleSave}
-                        className="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-xl shadow-slate-200 flex items-center justify-center gap-2 active:scale-95 transition-all text-lg"
+                        disabled={saving}
+                        className="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-xl shadow-slate-200 flex items-center justify-center gap-2 active:scale-95 transition-all text-lg disabled:opacity-60"
                     >
                         <Save size={20} strokeWidth={2.5} />
-                        Save Changes
+                        {saving ? 'Saving...' : 'Save Changes'}
                     </button>
 
                     <Link to="/terms" className="block text-center text-xs text-slate-400 font-semibold hover:text-slate-600 py-2">

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import api from '../api/client';
+import api, { getMediaUrl } from '../api/client';
 import { LayoutDashboard, Users, AlertTriangle, CreditCard, Check, X, Ban, ShieldAlert } from 'lucide-react';
 import { toast } from 'react-toastify';
 
@@ -11,6 +11,7 @@ const AdminDashboard = () => {
     const [reports, setReports] = useState([]);
     const [payments, setPayments] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [accessDenied, setAccessDenied] = useState(false);
 
     const [verifications, setVerifications] = useState([]);
 
@@ -47,8 +48,14 @@ const AdminDashboard = () => {
         try {
             const res = await api.get('/admin/stats/');
             setStats(res.data);
+            setAccessDenied(false);
             setLoading(false);
-        } catch (err) { }
+        } catch (err) {
+            if (err.response?.status === 403) {
+                setAccessDenied(true);
+            }
+            setLoading(false);
+        }
     };
 
     const fetchUsers = async () => {
@@ -100,6 +107,7 @@ const AdminDashboard = () => {
     };
 
     if (loading) return <div className="p-8">Loading Dashboard...</div>;
+    if (accessDenied) return <div className="p-8 text-center font-bold text-red-500">Admin access required.</div>;
 
     return (
         <div className="p-6 max-w-6xl mx-auto pb-24">
@@ -144,9 +152,9 @@ const AdminDashboard = () => {
                                 <div key={v.id} className="border rounded-xl p-4 flex gap-4">
                                     <div className="w-24 h-24 bg-slate-100 rounded-lg overflow-hidden shrink-0 border border-slate-200">
                                         {v.verification_image ? (
-                                            <a href={v.verification_image.startsWith('http') ? v.verification_image : `${(api.defaults.baseURL || '').replace('/api', '') || 'http://127.0.0.1:8000'}${v.verification_image}`} target="_blank" rel="noreferrer">
+                                            <a href={getMediaUrl(v.verification_image)} target="_blank" rel="noreferrer">
                                                 <img
-                                                    src={v.verification_image.startsWith('http') ? v.verification_image : `${(api.defaults.baseURL || '').replace('/api', '') || 'http://127.0.0.1:8000'}${v.verification_image}`}
+                                                    src={getMediaUrl(v.verification_image)}
                                                     className="w-full h-full object-cover"
                                                     alt="Proof"
                                                 />
@@ -246,8 +254,8 @@ const AdminDashboard = () => {
                                 {payments.map(p => (
                                     <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
                                         <td className="p-4">
-                                            <div className="font-bold text-slate-800">User ID: {p.user}</div>
-                                            <div className="text-xs text-slate-400">Txn: #{p.id}</div>
+                                            <div className="font-bold text-slate-800">{p.user_email || `User ID: ${p.user ?? 'N/A'}`}</div>
+                                            <div className="text-xs text-slate-400">Txn: #{p.id}{p.transaction_id ? ` • ${p.transaction_id}` : ''}</div>
                                         </td>
                                         <td className="p-4">
                                             <div className="font-bold text-brand-primary">{p.plan_name || `Plan ${p.plan}`}</div>
@@ -256,7 +264,7 @@ const AdminDashboard = () => {
                                         <td className="p-4">
                                             {p.screenshot ? (
                                                 <a
-                                                    href={p.screenshot}
+                                                    href={getMediaUrl(p.screenshot)}
                                                     target="_blank"
                                                     rel="noreferrer"
                                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors"

@@ -22,6 +22,9 @@ class ProfileSerializer(serializers.ModelSerializer):
     is_premium = serializers.BooleanField(source='user.is_premium', read_only=True)
     premium_expiry = serializers.DateTimeField(source='user.premium_expiry', read_only=True)
     is_staff = serializers.BooleanField(source='user.is_staff', read_only=True)
+    swipes_today = serializers.IntegerField(source='user.effective_swipes_today', read_only=True)
+    daily_swipe_limit = serializers.IntegerField(source='user.daily_swipe_limit', read_only=True)
+    swipe_limit_reached = serializers.BooleanField(source='user.is_swipe_limit_reached', read_only=True)
 
     def validate_dob(self, value):
         from datetime import date
@@ -38,6 +41,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             'id', 'first_name', 'dob', 'age', 'gender', 'interested_in',
             'district', 'height_cm', 'relationship_intents', 'bio', 'instagram_handle',
             'interests', 'interest_ids', 'photos', 'is_premium', 'premium_expiry', 'is_staff',
+            'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
             'is_verified', 'verification_status', 'verification_image'
         )
         read_only_fields = ('age',)

@@ -10,28 +10,39 @@ const Register = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [submitting, setSubmitting] = useState(false);
     const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (submitting) return;
         if (password !== confirmPassword) {
             return toast.error("Passwords don't match");
         }
+        setSubmitting(true);
         try {
+            const cleanEmail = email.trim();
             // 1. Register
-            await api.post('/auth/register/', { email, password });
+            await api.post('/auth/register/', { email: cleanEmail, password });
 
             // 2. Auto Login
-            const loginRes = await api.post('/auth/login/', { email, password });
+            const loginRes = await api.post('/auth/login/', { email: cleanEmail, password });
             localStorage.setItem('token', loginRes.data.access);
             localStorage.setItem('refresh', loginRes.data.refresh);
             localStorage.setItem('user_id', loginRes.data.user_id);
+            localStorage.setItem('is_staff', String(Boolean(loginRes.data.is_staff)));
 
             toast.success('Welcome to Twingle!');
             window.location.href = '/profile-setup';
         } catch (err) {
             console.error(err);
-            toast.error('Registration failed');
+            const data = err.response?.data;
+            const msg = data
+                ? Object.values(data).flat().join(', ')
+                : 'Registration failed';
+            toast.error(msg || 'Registration failed');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -90,9 +101,10 @@ const Register = () => {
 
                     <button
                         type="submit"
-                        className="w-full gradient-bg text-white font-bold py-4 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-[0.98]"
+                        disabled={submitting}
+                        className="w-full gradient-bg text-white font-bold py-4 rounded-xl shadow-lg hover:shadow-xl transition-all transform active:scale-[0.98] disabled:opacity-60"
                     >
-                        Create Account
+                        {submitting ? 'Creating Account...' : 'Create Account'}
                     </button>
                 </form>
 

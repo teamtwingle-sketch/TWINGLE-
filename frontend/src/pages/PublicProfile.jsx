@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import api from '../api/client';
+import api, { getMediaUrl } from '../api/client';
 import { ChevronLeft, MapPin, MessageCircle, ChevronRight, Check, Heart, X, Instagram, ExternalLink } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-toastify';
@@ -58,9 +58,7 @@ const PublicProfile = () => {
     if (!user) return <div className="p-8 text-center text-slate-500">User not found.</div>;
 
     const photos = user.photos || [];
-    const activePhoto = photos[currentPhotoIndex]
-        ? (photos[currentPhotoIndex].image.startsWith('http') ? photos[currentPhotoIndex].image : `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || ''}${photos[currentPhotoIndex].image}`)
-        : 'https://via.placeholder.com/400x600';
+    const activePhoto = getMediaUrl(photos[currentPhotoIndex]?.image, 'https://via.placeholder.com/400x600');
 
     const nextPhoto = () => {
         if (currentPhotoIndex < photos.length - 1) {
@@ -303,9 +301,18 @@ const PublicProfile = () => {
                                         </a>
 
                                         <button
-                                            onClick={() => {
-                                                navigator.clipboard?.writeText(`https://instagram.com/${user.instagram_handle.replace(/^@/, '')}`);
-                                                toast.success("Instagram link copied!");
+                                            onClick={async () => {
+                                                const link = `https://instagram.com/${user.instagram_handle.replace(/^@/, '')}`;
+                                                try {
+                                                    if (navigator.clipboard) {
+                                                        await navigator.clipboard.writeText(link);
+                                                        toast.success("Instagram link copied!");
+                                                    } else {
+                                                        toast.info(link);
+                                                    }
+                                                } catch (e) {
+                                                    toast.info(link);
+                                                }
                                             }}
                                             className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 active:scale-98 transition-all text-xs"
                                         >
@@ -325,7 +332,7 @@ const PublicProfile = () => {
 const InfoCard = ({ label, value }) => (
     <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
         <h3 className="text-[10px] font-bold text-slate-400 uppercase mb-1 tracking-wider">{label}</h3>
-        <p className="font-semibold text-slate-800 capitalize">{value}</p>
+        <p className="font-semibold text-slate-800 capitalize">{value || 'N/A'}</p>
     </div>
 );
 

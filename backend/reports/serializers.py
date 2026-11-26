@@ -4,8 +4,8 @@ from .models import Report, Block
 class ReportSerializer(serializers.ModelSerializer):
     class Meta:
         model = Report
-        fields = ('id', 'reported_user', 'reason', 'explanation', 'created_at')
-        read_only_fields = ('reporter', 'created_at')
+        fields = ('id', 'reporter', 'reported_user', 'reason', 'explanation', 'resolved', 'action_taken', 'created_at')
+        read_only_fields = ('reporter', 'resolved', 'action_taken', 'created_at')
 
     def create(self, validated_data):
         validated_data['reporter'] = self.context['request'].user

@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../api/client';
+import api, { getMediaUrl } from '../api/client';
 import { MessageCircle, Heart, Lock } from 'lucide-react';
 
 const Matches = () => {
@@ -23,8 +23,7 @@ const Matches = () => {
         try {
             const res = await api.get('/matches/');
             const uniqueById = Array.from(new Map(res.data.map(item => [item.user_id, item])).values());
-            const uniqueMatches = Array.from(new Map(uniqueById.map(item => [item.photo, item])).values());
-            setMatches(uniqueMatches);
+            setMatches(uniqueById);
             setLoading(false);
         } catch (err) {
             console.error(err);
@@ -84,13 +83,17 @@ const Matches = () => {
 
             <div className="flex-1 overflow-y-auto p-5 md:p-8 pb-28 md:pb-12 overscroll-y-contain">
                 <div className="max-w-6xl mx-auto w-full">
-                    {activeTab === 'matches' ? (
+                    {loading ? (
+                        <div className="flex items-center justify-center py-24 text-slate-400 font-bold">
+                            Loading connections...
+                        </div>
+                    ) : activeTab === 'matches' ? (
                         matches.length > 0 ? (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 lg:gap-6">
                                 {matches.map(match => (
                                     <div key={match.id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden shadow-sm group cursor-pointer active:scale-95 hover:shadow-md transition-all" onClick={() => navigate(`/chat/${match.user_id}`)}>
                                         <img
-                                            src={match.photo ? (match.photo.startsWith('http') ? match.photo : `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || ''}${match.photo}`) : 'https://via.placeholder.com/150'}
+                                            src={getMediaUrl(match.photo, 'https://via.placeholder.com/150')}
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                             alt={match.name}
                                             onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=User'; }}
@@ -137,7 +140,7 @@ const Matches = () => {
                                 {receivedLikes.map(user => (
                                     <div key={user.user_id} className={`relative aspect-[3/4] rounded-[24px] overflow-hidden shadow-sm transition-transform ${isPremium ? 'active:scale-95 cursor-pointer' : 'cursor-pointer'}`} onClick={() => isPremium ? navigate(`/profile/${user.user_id}`) : navigate('/subscription')}>
                                         <img
-                                            src={user.photo ? (user.photo.startsWith('http') ? user.photo : `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || ''}${user.photo}`) : 'https://via.placeholder.com/150'}
+                                            src={getMediaUrl(user.photo, 'https://via.placeholder.com/150')}
                                             className={`w-full h-full object-cover transition-all ${!isPremium ? 'blur-xl scale-125 saturate-200 contrast-125 brightness-110' : ''}`}
                                             alt={isPremium ? user.name : "Someone"}
                                             onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=User'; }}
@@ -173,7 +176,7 @@ const Matches = () => {
                                 {sentLikes.map(user => (
                                     <div key={user.user_id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden opacity-90 border-[3px] border-slate-200/50 active:scale-95 transition-transform" onClick={() => navigate(`/profile/${user.user_id}`)}>
                                         <img
-                                            src={user.photo ? (user.photo.startsWith('http') ? user.photo : `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || ''}${user.photo}`) : 'https://via.placeholder.com/150'}
+                                            src={getMediaUrl(user.photo, 'https://via.placeholder.com/150')}
                                             className="w-full h-full object-cover saturate-[50%]"
                                             alt={user.name}
                                             onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=User'; }}

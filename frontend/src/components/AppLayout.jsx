@@ -1,10 +1,8 @@
-
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
-import { Flame, Star, MessageCircle, User, LayoutDashboard, ShieldAlert, Sparkles, Bell, Download } from 'lucide-react';
-import { AnimatePresence } from 'framer-motion';
-import api from '../api/client';
+import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import api, { getMediaUrl, getWsUrl } from '../api/client';
 
 import MatchPopup from './MatchPopup';
 
@@ -16,12 +14,16 @@ const AppLayout = ({ children }) => {
     const [matchPopupData, setMatchPopupData] = useState(null);
     const [newMatchCount, setNewMatchCount] = useState(0);
     const [myPhoto, setMyPhoto] = useState(null);
+    const [incomingCall, setIncomingCall] = useState(null);
 
-    // Check if we are in a specific chat window
-    // We want to hide the mobile global header/nav only for the specific chat room
-    const isChatWindow = matchPath("/chat/:userId", location.pathname);
+    const pathnameRef = useRef(location.pathname);
+    pathnameRef.current = location.pathname;
 
-    const isFullScreenPage = isChatWindow;
+    // Hide global header/nav only for the specific chat room
+    const isChatWindow = matchPath('/chat/:userId', location.pathname);
+    const isFullScreenPage = Boolean(isChatWindow);
+    const isFullScreenRef = useRef(isFullScreenPage);
+    isFullScreenRef.current = isFullScreenPage;
 
     const handleMatchPopup = (matchDetails) => {
         setMatchPopupData({
@@ -30,32 +32,33 @@ const AppLayout = ({ children }) => {
             partner_photo: matchDetails.photo,
             is_initiator: true
         });
-        if (location.pathname !== '/matches') {
+        if (pathnameRef.current !== '/matches') {
             setNewMatchCount(prev => prev + 1);
         }
         if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
     };
 
-    // Fetch My Photo on Mount
+    // Fetch My Photo on Mount / Route Change
     useEffect(() => {
         const fetchMyPhoto = async () => {
             try {
                 const res = await api.get('/profile/');
                 if (res.data.photos && res.data.photos.length > 0) {
-                    const p = res.data.photos[0].image;
-                    setMyPhoto(p.startsWith('http') ? p : `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:8000'}${p}`);
+                    setMyPhoto(getMediaUrl(res.data.photos[0].image));
                 }
             } catch (e) { }
         };
         fetchMyPhoto();
 
-        // Clear new match count if on matches page
         if (location.pathname === '/matches') {
             setNewMatchCount(0);
         }
-    }, [location.pathname]);
+        if (isFullScreenPage) {
+            setIncomingCall(null);
+        }
+    }, [location.pathname, isFullScreenPage]);
 
-    // Poll for unread messages
+    // Poll for unread messages & incoming calls (when outside ChatWindow)
     useEffect(() => {
         const token = localStorage.getItem('token');
         if (!token) return;
@@ -63,16 +66,36 @@ const AppLayout = ({ children }) => {
         const checkUnread = async () => {
             try {
                 const res = await api.get('/chats/');
-                const totalUnread = res.data.reduce((acc, chat) => acc + (chat.unread_count || 0), 0);
+                const totalUnread = Array.isArray(res.data)
+                    ? res.data.reduce((acc, chat) => acc + (chat.unread_count || 0), 0)
+                    : 0;
                 setUnreadCount(totalUnread);
             } catch (err) {
                 // silent fail
             }
         };
 
+        const checkIncomingCalls = async () => {
+            if (isFullScreenRef.current) return;
+            try {
+                const res = await api.get('/calls/poll/');
+                if (res.data?.incoming) {
+                    setIncomingCall(res.data.incoming);
+                } else {
+                    setIncomingCall(null);
+                }
+            } catch (err) { }
+        };
+
         checkUnread();
-        const interval = setInterval(checkUnread, 15000);
-        return () => clearInterval(interval);
+        checkIncomingCalls();
+
+        const unreadInterval = setInterval(checkUnread, 15000);
+        const callInterval = setInterval(checkIncomingCalls, 4000);
+        return () => {
+            clearInterval(unreadInterval);
+            clearInterval(callInterval);
+        };
     }, []);
 
     // Listen for custom match event (from Discovery page)
@@ -87,73 +110,130 @@ const AppLayout = ({ children }) => {
                 });
             }
 
-            if (location.pathname !== '/matches') {
+            if (pathnameRef.current !== '/matches') {
                 setNewMatchCount(prev => prev + 1);
             }
         };
         window.addEventListener('trigger-new-match', handleNewMatch);
         return () => window.removeEventListener('trigger-new-match', handleNewMatch);
-    }, [location.pathname]);
+    }, []);
 
-    // Global WebSocket for Notifications (Matches)
+    // Global WebSocket for Notifications (Matches) with auto-reconnect
     useEffect(() => {
         const token = localStorage.getItem('token');
         if (!token) return;
 
-        let wsUrl;
-        const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+        let ws = null;
+        let reconnectTimer = null;
+        let isUnmounting = false;
 
-        try {
-            if (apiBase.startsWith('http')) {
-                const url = new URL(apiBase);
-                const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-                wsUrl = `${protocol}//${url.host}/ws/chat/?token=${token}`;
-            } else {
-                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-                wsUrl = `${protocol}//${window.location.host}/ws/chat/?token=${token}`;
-            }
-        } catch (e) {
-            console.error("WebSocket URL Construction Failed:", e);
-            wsUrl = `ws://localhost:8000/ws/chat/?token=${token}`;
-        }
+        const connect = () => {
+            const wsUrl = getWsUrl(localStorage.getItem('token') || token);
+            if (!wsUrl || isUnmounting) return;
 
-        const ws = new WebSocket(wsUrl);
+            ws = new WebSocket(wsUrl);
+            ws.onerror = () => { };
 
-        ws.onopen = () => console.log("WS Connected");
-        ws.onerror = (e) => console.log("WS Error", e);
+            ws.onmessage = (e) => {
+                try {
+                    const data = JSON.parse(e.data);
 
-        ws.onmessage = (e) => {
-            try {
-                const data = JSON.parse(e.data);
+                    if (data.type === 'match_notification') {
+                        if (!data.is_initiator) {
+                            setMatchPopupData(data);
 
-                if (data.type === 'match_notification') {
-                    if (!data.is_initiator) {
-                        setMatchPopupData(data);
-                        
-                        if (location.pathname !== '/matches') {
-                            setNewMatchCount(prev => prev + 1);
-                        }
+                            if (pathnameRef.current !== '/matches') {
+                                setNewMatchCount(prev => prev + 1);
+                            }
 
-                        import('react-toastify').then(({ toast }) => {
-                            toast.success(`It's a Match! You matched with ${data.partner_name} 💖`, {
-                                icon: "💘",
-                                autoClose: 5000
+                            import('react-toastify').then(({ toast }) => {
+                                toast.success(`It's a Match! You matched with ${data.partner_name} 💖`, {
+                                    icon: '💘',
+                                    autoClose: 5000
+                                });
                             });
-                        });
 
-                        window.dispatchEvent(new Event('new-notification'));
-
-                        if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+                            window.dispatchEvent(new Event('new-notification'));
+                            if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+                        }
                     }
+                } catch (err) { }
+            };
+
+            ws.onclose = () => {
+                if (!isUnmounting) {
+                    reconnectTimer = setTimeout(connect, 5000);
                 }
-            } catch (err) { }
+            };
         };
 
-        return () => ws.close();
+        connect();
+
+        return () => {
+            isUnmounting = true;
+            if (reconnectTimer) clearTimeout(reconnectTimer);
+            if (ws) ws.close();
+        };
     }, []);
+
+    const handleAcceptGlobalCall = () => {
+        if (!incomingCall) return;
+        const call = incomingCall;
+        setIncomingCall(null);
+        navigate(`/chat/${call.caller}?acceptCall=${call.id}`);
+    };
+
+    const handleDeclineGlobalCall = async () => {
+        if (!incomingCall) return;
+        const callId = incomingCall.id;
+        setIncomingCall(null);
+        try {
+            await api.post(`/calls/${callId}/end/`);
+        } catch (e) { }
+    };
 
     return (
         <div className="flex flex-col h-[100dvh] w-full bg-slate-50 overflow-hidden font-sans">
+            {/* Global Incoming Call Banner (when browsing outside ChatWindow) */}
+            <AnimatePresence>
+                {incomingCall && !isFullScreenPage && (
+                    <motion.div
+                        initial={{ y: -100, opacity: 0 }}
+                        animate={{ y: 0, opacity: 1 }}
+                        exit={{ y: -100, opacity: 0 }}
+                        className="fixed top-4 left-4 right-4 z-[80] max-w-md mx-auto bg-slate-900/95 backdrop-blur-xl text-white p-4 rounded-3xl shadow-2xl border border-white/15 flex items-center justify-between gap-3"
+                    >
+                        <div className="flex items-center gap-3 min-w-0">
+                            <img
+                                src={getMediaUrl(incomingCall.caller_photo, 'https://via.placeholder.com/150')}
+                                className="w-12 h-12 rounded-full object-cover border-2 border-green-400 shrink-0"
+                                alt={incomingCall.caller_name || 'Caller'}
+                            />
+                            <div className="min-w-0">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-green-400 animate-pulse">Incoming Voice Call</p>
+                                <h4 className="font-bold text-base truncate">{incomingCall.caller_name || 'Match'}</h4>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                            <button
+                                onClick={handleDeclineGlobalCall}
+                                className="w-11 h-11 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-white shadow-lg active:scale-95 transition-all"
+                                title="Decline"
+                            >
+                                <PhoneOff size={18} />
+                            </button>
+                            <button
+                                onClick={handleAcceptGlobalCall}
+                                className="w-11 h-11 rounded-full bg-green-500 hover:bg-green-600 flex items-center justify-center text-white shadow-lg active:scale-95 transition-all animate-bounce"
+                                title="Accept"
+                            >
+                                <PhoneIncoming size={18} />
+                            </button>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* Global Match Popup */}
             <AnimatePresence>
                 {matchPopupData && (
@@ -265,24 +345,28 @@ const NotificationBell = () => {
 
     const toggle = () => {
         if (!open) {
-            fetchNotifs();
-            setUnread(false); // Clear badge when opening
+            fetchNotifs(false);
+            setUnread(false);
         }
         setOpen(!open);
     };
 
-    const fetchNotifs = async () => {
+    const fetchNotifs = async (markDot = true) => {
         try {
             const res = await api.get('/notifications/');
-            setNotifications(res.data);
-            // We only clear unread on 'toggle' (open), so we don't setUnread(false) here if it was triggered by a new event
+            const list = Array.isArray(res.data) ? res.data : [];
+            setNotifications(list);
+            if (markDot && list.some(n => !n.is_read)) {
+                setUnread(true);
+            }
         } catch (e) { }
     };
 
     useEffect(() => {
+        fetchNotifs(true);
         const handleNewNotif = () => {
             setUnread(true);
-            fetchNotifs();
+            fetchNotifs(false);
         };
         window.addEventListener('new-notification', handleNewNotif);
         return () => window.removeEventListener('new-notification', handleNewNotif);
@@ -323,4 +407,3 @@ const NotificationBell = () => {
 };
 
 export default AppLayout;
-

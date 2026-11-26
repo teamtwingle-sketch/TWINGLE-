@@ -1,4 +1,3 @@
-from datetime import date, timedelta
 from django.contrib import admin
 from .models import PaymentRequest, SubscriptionPlan, CouponCode
 
@@ -8,14 +7,7 @@ def approve_payment(modeladmin, request, queryset):
         if payment.status == 'pending':
             payment.status = 'approved'
             payment.save()
-            # Activate user premium
-            user = payment.user
-            user.is_premium = True
-            
-            # Calculate expiry
-            days = payment.plan.duration_days
-            user.premium_expiry = date.today() + timedelta(days=days)
-            user.save()
+            payment.user.activate_subscription(payment.plan.duration_days, payment.plan.name)
 
 @admin.action(description='Reject Payment')
 def reject_payment(modeladmin, request, queryset):

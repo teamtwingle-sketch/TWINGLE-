@@ -28,7 +28,7 @@ def send_chat_notification(sender, instance, created, **kwargs):
                         'reply_to': {
                             'id': instance.parent_message.id,
                             'content': instance.parent_message.content,
-                            'sender': instance.parent_message.sender.first_name
+                            'sender': instance.parent_message.sender.display_name
                         } if instance.parent_message else None
                     }
                 }
@@ -50,7 +50,7 @@ def send_chat_notification(sender, instance, created, **kwargs):
                         'reply_to': {
                             'id': instance.parent_message.id,
                             'content': instance.parent_message.content,
-                            'sender': instance.parent_message.sender.first_name
+                            'sender': instance.parent_message.sender.display_name
                         } if instance.parent_message else None
                     }
                 }

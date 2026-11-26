@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../api/client';
+import api, { getMediaUrl } from '../api/client';
 import { toast } from 'react-toastify';
 import { Search, MoreHorizontal } from 'lucide-react';
 
@@ -8,6 +8,7 @@ const ChatList = () => {
     const [chats, setChats] = useState([]);
     const navigate = useNavigate();
     const prevChatsRef = useRef([]);
+    const hasLoadedRef = useRef(false);
     const [searchQuery, setSearchQuery] = useState('');
 
     useEffect(() => {
@@ -19,15 +20,18 @@ const ChatList = () => {
     const fetchChats = async () => {
         try {
             const res = await api.get('/chats/');
-            const newChats = res.data;
+            const newChats = Array.isArray(res.data) ? res.data : [];
 
-            // Notify new messages
-            newChats.forEach(nc => {
-                const old = prevChatsRef.current.find(oc => oc.user_id === nc.user_id);
-                if (nc.unread_count > (old?.unread_count || 0)) {
-                    toast.info(`New message from ${nc.name}`, { icon: '💬' });
-                }
-            });
+            // Only toast new incoming messages after initial list load
+            if (hasLoadedRef.current) {
+                newChats.forEach(nc => {
+                    const old = prevChatsRef.current.find(oc => oc.user_id === nc.user_id);
+                    if (nc.unread_count > (old?.unread_count || 0)) {
+                        toast.info(`New message from ${nc.name}`, { icon: '💬' });
+                    }
+                });
+            }
+            hasLoadedRef.current = true;
 
             // Compare before calling setChats to avoid constant re-rendering and list flashing
             const prev = prevChatsRef.current;
@@ -46,7 +50,7 @@ const ChatList = () => {
     };
 
     const filteredChats = chats.filter(chat =>
-        chat.name.toLowerCase().includes(searchQuery.toLowerCase())
+        (chat.name || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     return (
@@ -84,9 +88,10 @@ const ChatList = () => {
                         >
                             <div className="relative">
                                 <img
-                                    src={chat.photo ? (chat.photo.startsWith('http') ? chat.photo : `http://127.0.0.1:8000${chat.photo}`) : 'https://via.placeholder.com/150'}
+                                    src={getMediaUrl(chat.photo, 'https://via.placeholder.com/150')}
                                     className="w-16 h-16 rounded-full object-cover bg-slate-100 ring-2 ring-white shadow-sm group-hover:ring-rose-100 transition-all"
-                                    alt=""
+                                    alt={chat.name}
+                                    onError={(e) => { e.target.src = 'https://via.placeholder.com/150'; }}
                                 />
                                 {chat.unread_count > 0 && (
                                     <span className="absolute top-0 right-0 w-4 h-4 bg-rose-500 rounded-full border-2 border-white"></span>

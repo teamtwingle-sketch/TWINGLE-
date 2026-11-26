@@ -36,11 +36,13 @@ class PublicProfileDetailView(generics.RetrieveAPIView):
     lookup_field = 'user_id'
 
     def retrieve(self, request, *args, **kwargs):
+        from .demo_users import ensure_demo_photo_files
+        ensure_demo_photo_files()
         instance = self.get_object()
         user = request.user
         
         # Check tier
-        is_premium_tier = user.tier in ['gold', 'platinum']
+        is_premium_tier = user.has_active_premium and (user.tier in ('gold', 'platinum') or user.is_premium)
         
         # Check match
         target_user = instance.user

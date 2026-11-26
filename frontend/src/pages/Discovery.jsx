@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import { Heart, X, Undo, Zap, Star, MapPin, Check, MessageCircle, Instagram } from 'lucide-react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
-import api from '../api/client';
+import api, { getMediaUrl } from '../api/client';
 import { toast } from 'react-toastify';
 import MatchPopup from '../components/MatchPopup';
 
@@ -55,7 +55,7 @@ const SwipeCard = ({ user, onSwipe, onTap }) => {
         >
             <div className="relative w-full h-full bg-white rounded-[32px] overflow-hidden shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-white/50 ring-1 ring-slate-900/5">
                 <img
-                    src={user.photos?.[0] ? (user.photos[0].startsWith('http') ? user.photos[0] : `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || ''}${user.photos[0]}`) : 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=600'}
+                    src={getMediaUrl(user.photos?.[0], 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=600')}
                     className="w-full h-full object-cover pointer-events-none"
                     alt={user.first_name}
                     data-testid="swipe-card-img"
@@ -103,6 +103,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const [matchData, setMatchData] = useState(null); // { match_details }
     const [myProfile, setMyProfile] = useState(null); // To show my photo in popup
     const [limitReached, setLimitReached] = useState(false);
+    const swipingLockRef = React.useRef(false);
 
     useEffect(() => {
         checkProfile();
@@ -114,8 +115,11 @@ const Discovery = ({ onMatch: propOnMatch }) => {
             const res = await api.get('/profile/');
             const p = res.data;
             setMyProfile({
-                photo: p.photos?.[0]?.image ? (p.photos[0].image.startsWith('http') ? p.photos[0].image : `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || ''}${p.photos[0].image}`) : 'https://via.placeholder.com/150'
+                photo: getMediaUrl(p.photos?.[0]?.image, 'https://via.placeholder.com/150')
             });
+            if (p.swipe_limit_reached) {
+                setLimitReached(true);
+            }
 
             if (!p.gender || !p.dob || !p.relationship_intents?.length || !p.photos?.length) {
                 setProfileCompleted(false);
@@ -128,8 +132,11 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const fetchDiscovery = async () => {
         try {
             const res = await api.get('/discovery/');
-            if (res.data.length === 0) {
-                 // Check if it's empty due to limit or just no users? We don't definitively know, but we trust the backend.
+            if (res.headers?.['x-swipe-limit-reached'] === 'true') {
+                setLimitReached(true);
+                setUsers([]);
+                setLoading(false);
+                return;
             }
             setUsers(res.data);
             setLoading(false);
@@ -140,7 +147,8 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     };
 
     const handleSwipe = async (targetId, action) => {
-        if (limitReached) return;
+        if (limitReached || swipingLockRef.current) return;
+        swipingLockRef.current = true;
         try {
             const res = await api.post('/swipe/', { target_id: targetId, action });
             
@@ -158,23 +166,26 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                     window.dispatchEvent(new CustomEvent('trigger-new-match', { detail: res.data.match_details }));
                 }
             }
+            setCurrentIndex(prev => prev + 1);
         } catch (err) {
             if (err.response?.status === 403) {
                 setLimitReached(true);
                 setUsers([]); // Clear cards immediately
             } else {
                 toast.error(err.response?.data?.error || "Swipe failed");
+                setCurrentIndex(prev => prev + 1);
             }
         } finally {
-            setCurrentIndex(prev => prev + 1);
+            swipingLockRef.current = false;
         }
     };
 
     const handleUndo = async () => {
         if (navigator.vibrate) navigator.vibrate(40);
         try {
-            const res = await api.post('/swipe/undo/');
+            await api.post('/swipe/undo/');
             toast.success("Undone!");
+            setLimitReached(false);
             // Refresh to bring back the user
             fetchDiscovery();
             setCurrentIndex(0);
@@ -293,8 +304,12 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                     <Heart size={36} fill="currentColor" />
                 </button>
                 <button
-                    onClick={() => { if (navigator.vibrate) navigator.vibrate(40); }}
+                    onClick={() => {
+                        if (navigator.vibrate) navigator.vibrate(40);
+                        toast.info("Priority Likes & Profile Boost are unlocked on Platinum!");
+                    }}
                     className="w-12 h-12 flex items-center justify-center rounded-full bg-white shadow-[0_8px_20px_rgba(0,0,0,0.06)] text-purple-500 active:scale-90 active:bg-purple-50 transition-all active:shadow-sm"
+                    title="Boost"
                 >
                     <Zap size={22} strokeWidth={2.5} />
                 </button>
@@ -326,8 +341,9 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                         <div className="mt-8">
                             <div className="w-full aspect-[3/4] rounded-2xl overflow-hidden shadow-lg mb-6">
                                 <img
-                                    src={selectedUser.photos?.[0] ? (selectedUser.photos[0].startsWith('http') ? selectedUser.photos[0] : `${import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || ''}${selectedUser.photos[0]}`) : ''}
+                                    src={getMediaUrl(selectedUser.photos?.[0], 'https://via.placeholder.com/400x600?text=No+Image')}
                                     className="w-full h-full object-cover"
+                                    alt={selectedUser.first_name}
                                     onError={(e) => { e.target.src = 'https://via.placeholder.com/400x600?text=No+Image'; }}
                                 />
                             </div>
