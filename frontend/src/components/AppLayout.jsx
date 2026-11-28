@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
-import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff } from 'lucide-react';
+import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff, Users } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import api, { getMediaUrl, getWsUrl } from '../api/client';
 
@@ -304,7 +304,7 @@ const AppLayout = ({ children }) => {
                     <div className="w-full max-w-md md:max-w-lg mx-auto flex items-center justify-around">
                         <NavItem to="/" icon={<Flame />} label="Discover" />
                         <NavItem to="/matches" icon={<Star />} label="Matches" badgeCount={newMatchCount} />
-                        <NavItem to="/public-chat" icon={<Sparkles />} label="Hub" />
+                        <NavItem to="/explore" icon={<Users />} label="Explore" />
                         <NavItem to="/chats" icon={<MessageCircle />} label="Chats" badgeCount={unreadCount} />
                         <NavItem to="/profile-setup" icon={<User />} label="Profile" />
                     </div>

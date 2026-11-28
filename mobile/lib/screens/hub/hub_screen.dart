@@ -1,15 +1,253 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_card_swiper/flutter_card_swiper.dart';
+import 'package:dio/dio.dart';
+import '../../api/client.dart';
+import '../../models/user.dart';
+import '../../utils/app_colors.dart';
+import '../../widgets/swipe_card.dart';
 
-class HubScreen extends StatelessWidget {
+class HubScreen extends StatefulWidget {
   const HubScreen({super.key});
+
+  @override
+  State<HubScreen> createState() => _HubScreenState();
+}
+
+class _HubScreenState extends State<HubScreen> {
+  final CardSwiperController controller = CardSwiperController();
+  final ApiClient _client = ApiClient();
+
+  List<User> users = [];
+  bool isLoading = true;
+  bool isPremium = false;
+  bool limitReached = false;
+  String genderFilter = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      final profileRes = await _client.dio.get('/profile/');
+      final data = profileRes.data;
+      if (data is Map) {
+        isPremium = data['is_premium'] == true;
+        limitReached = data['swipe_limit_reached'] == true;
+      }
+    } catch (_) {}
+    if (!limitReached) {
+      await fetchExplore('all');
+    } else if (mounted) {
+      setState(() => isLoading = false);
+    }
+  }
+
+  Future<void> fetchExplore(String filter) async {
+    if (mounted) {
+      setState(() => isLoading = true);
+    }
+    try {
+      final res = await _client.dio.get('/explore/?gender=$filter');
+      final headerVal = res.headers.value('x-swipe-limit-reached');
+      final List<dynamic> data = res.data is List ? res.data : [];
+      if (mounted) {
+        setState(() {
+          limitReached = headerVal == 'true';
+          users = data.map((json) => User.fromJson(json)).toList();
+          isLoading = false;
+        });
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        setState(() => isLoading = false);
+        if (e.response?.statusCode == 403) {
+          _showUpgradePrompt(filter == 'female' ? 'Female' : 'Male');
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
+  void _onSelectFilter(String filter) {
+    if (filter != 'all' && !isPremium) {
+      _showUpgradePrompt(filter == 'female' ? 'Female' : 'Male');
+      return;
+    }
+    setState(() => genderFilter = filter);
+    fetchExplore(filter);
+  }
+
+  void _showUpgradePrompt(String label) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$label Filter Locked'),
+        content: const Text(
+          'Upgrade to a Premium subscription to unlock Female & Male filters in Explore.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool> _onSwipe(
+    int previousIndex,
+    int? currentIndex,
+    CardSwiperDirection direction,
+  ) async {
+    final target = users[previousIndex];
+    final action = direction == CardSwiperDirection.right ? 'like' : 'dislike';
+    try {
+      final res = await _client.dio.post('/swipe/', data: {
+        'target_id': target.id,
+        'action': action,
+      });
+      if (res.data is Map && res.data['limit_reached'] == true && mounted) {
+        setState(() => limitReached = true);
+      }
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 403 && mounted) {
+        setState(() => limitReached = true);
+        return false;
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  Widget _buildFilterChip(String key, String label, {bool locked = false}) {
+    final active = genderFilter == key;
+    return GestureDetector(
+      onTap: () => _onSelectFilter(key),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (locked) ...[
+              const Icon(Icons.lock, size: 12, color: Colors.pink),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: active ? Colors.black : Colors.grey[600],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Public Hub"), centerTitle: true),
-      body: const Center(
-        child: Text("Public Chat Hub coming soon!"),
+      appBar: AppBar(
+        title: const Text('Explore All'),
+        centerTitle: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.shuffle),
+            onPressed: () => fetchExplore(genderFilter),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(44),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.grey[200],
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildFilterChip('all', 'All'),
+                  _buildFilterChip('female', 'Female', locked: !isPremium),
+                  _buildFilterChip('male', 'Male', locked: !isPremium),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : limitReached
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Out of Swipes! You have reached your daily limit of 6 free swipes.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                )
+              : users.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.people_outline, size: 64, color: Colors.grey),
+                          const SizedBox(height: 12),
+                          const Text('No more profiles to explore.'),
+                          TextButton(
+                            onPressed: () => fetchExplore(genderFilter),
+                            child: const Text('Refresh'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        Expanded(
+                          child: CardSwiper(
+                            controller: controller,
+                            cardsCount: users.length,
+                            onSwipe: _onSwipe,
+                            cardBuilder: (context, index, _, __) => SwipeCard(user: users[index]),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              FloatingActionButton(
+                                heroTag: 'explore_dislike',
+                                onPressed: () => controller.swipe(CardSwiperDirection.left),
+                                backgroundColor: Colors.white,
+                                child: const Icon(Icons.close, color: Colors.red),
+                              ),
+                              FloatingActionButton(
+                                heroTag: 'explore_like',
+                                onPressed: () => controller.swipe(CardSwiperDirection.right),
+                                backgroundColor: Colors.white,
+                                child: Icon(Icons.favorite, color: AppColors.primary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
     );
   }
 }

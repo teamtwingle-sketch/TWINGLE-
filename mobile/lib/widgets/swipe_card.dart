@@ -13,8 +13,8 @@ class SwipeCard extends StatelessWidget {
     // Assuming api client base url handling, but for images we need absolute mostly
     String getImageUrl(String path) {
        if (path.startsWith('http')) return path;
-       // For emulator
-       return 'http://10.0.2.2:8000$path'; 
+       final normalized = path.startsWith('/') ? path : '/$path';
+       return 'https://twingle-production.up.railway.app$normalized';
     }
 
     final imageUrl = user.photos.isNotEmpty 

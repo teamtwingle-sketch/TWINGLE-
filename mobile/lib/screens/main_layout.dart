@@ -70,8 +70,8 @@ class _MainLayoutState extends State<MainLayout> {
                   onTap: () => _onTabTapped(1),
                 ),
                 _NavItem(
-                  icon: CupertinoIcons.sparkles,
-                  label: "HUB",
+                  icon: CupertinoIcons.person_2_fill,
+                  label: "EXPLORE",
                   isActive: _currentIndex == 2,
                   onTap: () => _onTabTapped(2),
                 ),

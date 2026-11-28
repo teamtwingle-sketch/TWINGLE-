@@ -19,7 +19,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         child=serializers.IntegerField(), write_only=True, required=False
     )
     photos = serializers.SerializerMethodField()
-    is_premium = serializers.BooleanField(source='user.is_premium', read_only=True)
+    is_premium = serializers.BooleanField(source='user.has_active_premium', read_only=True)
     premium_expiry = serializers.DateTimeField(source='user.premium_expiry', read_only=True)
     is_staff = serializers.BooleanField(source='user.is_staff', read_only=True)
     swipes_today = serializers.IntegerField(source='user.effective_swipes_today', read_only=True)

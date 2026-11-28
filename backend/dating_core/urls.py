@@ -17,7 +17,7 @@ from users.views import (
 )
 from profiles.views import ProfileDetailView, PublicProfileDetailView, InterestListView, UserPhotoViewSet
 from django.views.generic import TemplateView
-from matches.views import DiscoveryView, SwipeView, MatchListView, SentLikesView, UndoSwipeView, ReceivedLikesView
+from matches.views import DiscoveryView, ExploreUsersView, SwipeView, MatchListView, SentLikesView, UndoSwipeView, ReceivedLikesView
 from chat.views import ChatViewSet, ChatListView, TypingView, CallViewSet, PublicChatViewSet
 from payments.views import SubscriptionPlanListView, PaymentRequestCreateView, MyPaymentStatusView, RedeemCouponView
 from reports.views import ReportCreateView, BlockCreateView
@@ -63,6 +63,7 @@ urlpatterns = [
     
     # Discovery & Swiping
     path('api/discovery/', DiscoveryView.as_view(), name='discovery'),
+    path('api/explore/', ExploreUsersView.as_view(), name='explore'),
     path('api/swipe/', SwipeView.as_view(), name='swipe'),
     path('api/swipe/undo/', UndoSwipeView.as_view(), name='swipe_undo'),
     path('api/matches/', MatchListView.as_view(), name='match_list'),

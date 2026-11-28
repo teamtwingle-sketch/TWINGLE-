@@ -37,6 +37,80 @@ def _photo_is_available(photo, media_root, stored_paths):
         return True
     return name.lstrip('/') in stored_paths
 
+
+def _reset_and_check_swipe_limit(user):
+    """Update user activity, reset daily counter if stale, and return (limit, limit_reached)."""
+    from django.utils import timezone
+    User.objects.filter(pk=user.pk).update(last_activity=timezone.now())
+    today = timezone.localdate()
+    if user.last_swipe_date < today:
+        user.swipes_today = 0
+        user.last_swipe_date = today
+        user.save()
+    limit = user.effective_daily_swipe_limit
+    return limit, (user.swipes_today >= limit)
+
+
+def _get_base_candidates(user):
+    """Return active users not yet matched, swiped, or blocked by/from the caller."""
+    matches = Match.objects.filter(users=user)
+    matched_ids = set()
+    for m in matches:
+        for u in m.users.all():
+            if u.id != user.id:
+                matched_ids.add(u.id)
+
+    swiped_ids = set(Swipe.objects.filter(swiper=user).values_list('target_id', flat=True))
+    blocked_ids = set(Block.objects.filter(blocker=user).values_list('blocked_user_id', flat=True))
+    blocked_by_ids = set(Block.objects.filter(blocked_user=user).values_list('blocker_id', flat=True))
+
+    return (
+        User.objects.exclude(id=user.id)
+        .exclude(id__in=swiped_ids)
+        .exclude(id__in=matched_ids)
+        .exclude(id__in=blocked_ids)
+        .exclude(id__in=blocked_by_ids)
+        .filter(status='active')
+        .select_related('profile')
+        .prefetch_related('photos', 'profile__interests')
+    )
+
+
+def _build_card_dict(c, profile, my_intents, my_interests, media_root, stored_paths):
+    if not hasattr(c, 'profile'):
+        return None
+    score = 0
+    c_profile = c.profile
+
+    c_intents = set(c_profile.relationship_intents)
+    if my_intents.intersection(c_intents):
+        score += 10
+
+    c_interests = set(i.id for i in c_profile.interests.all())
+    score += len(my_interests.intersection(c_interests)) * 2
+
+    if c_profile.district == profile.district:
+        score += 5
+
+    ordered_photos = sorted(c.photos.all(), key=lambda p: (not p.is_primary, p.id))
+    available_photos = [
+        p.image.url for p in ordered_photos
+        if _photo_is_available(p, media_root, stored_paths)
+    ]
+    return {
+        "user_id": c.id,
+        "first_name": c_profile.first_name,
+        "age": c_profile.age,
+        "district": c_profile.district,
+        "bio": c_profile.bio,
+        "is_verified": c_profile.is_verified,
+        "instagram_handle": getattr(c_profile, 'instagram_handle', ''),
+        "photos": available_photos,
+        "score": score,
+        "_is_demo": c.email in DEMO_EMAIL_SET,
+    }
+
+
 class DiscoveryView(views.APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
@@ -45,45 +119,13 @@ class DiscoveryView(views.APIView):
         profile, created = Profile.objects.get_or_create(user=user)
         ensure_demo_users()
 
-        from django.utils import timezone
-        User.objects.filter(pk=user.pk).update(last_activity=timezone.now())
-
-        today = timezone.localdate()
-        if user.last_swipe_date < today:
-            user.swipes_today = 0
-            user.last_swipe_date = today
-            user.save()
-
-        limit = user.effective_daily_swipe_limit
-
-        if user.swipes_today >= limit:
+        _, limit_reached = _reset_and_check_swipe_limit(user)
+        if limit_reached:
             resp = response.Response([], status=status.HTTP_200_OK)
             resp['X-Swipe-Limit-Reached'] = 'true'
             return resp
 
-        # Basic filtering logic
-        # 1. Not myself
-        # 2. Not already swiped or matched
-        matches = Match.objects.filter(users=user)
-        matched_ids = set()
-        for m in matches:
-             for u in m.users.all():
-                 if u.id != user.id: matched_ids.add(u.id)
-
-        swiped_ids = set(Swipe.objects.filter(swiper=user).values_list('target_id', flat=True))
-        blocked_ids = set(Block.objects.filter(blocker=user).values_list('blocked_user_id', flat=True))
-        blocked_by_ids = set(Block.objects.filter(blocked_user=user).values_list('blocker_id', flat=True))
-
-        # Base unswiped/unmatched/unblocked active candidates
-        base_candidates = User.objects.exclude(id=user.id)\
-            .exclude(id__in=swiped_ids)\
-            .exclude(id__in=matched_ids)\
-            .exclude(id__in=blocked_ids)\
-            .exclude(id__in=blocked_by_ids)\
-            .filter(status='active')\
-            .select_related('profile')\
-            .prefetch_related('photos', 'profile__interests')
-
+        base_candidates = _get_base_candidates(user)
         candidates = base_candidates
 
         # Filter by gender interest (My preference)
@@ -95,61 +137,26 @@ class DiscoveryView(views.APIView):
         # Reciprocal Filter: Ensure THEY are interested in ME
         if profile.gender:
             candidates = candidates.filter(
-                Q(profile__interested_in=profile.gender) | 
+                Q(profile__interested_in=profile.gender) |
                 Q(profile__interested_in='all')
             )
 
         # Basic Age Filter (e.g. +/- 10 years preference implicit)
-        # This prevents 18yo seeing 60yo unless explicit
         if profile.age:
             min_age = max(18, profile.age - 10)
             max_age = profile.age + 10
             candidates = candidates.filter(profile__age__gte=min_age, profile__age__lte=max_age)
 
-        # Combined Processing
         my_intents = set(profile.relationship_intents)
         my_interests = set(profile.interests.values_list('id', flat=True))
-
-        def score_user(c, media_root, stored_paths):
-             if not hasattr(c, 'profile'): return None
-             score = 0
-             c_profile = c.profile
-             
-             # Intent
-             c_intents = set(c_profile.relationship_intents)
-             if my_intents.intersection(c_intents): score += 10
-             
-             # Interest
-             c_interests = set(i.id for i in c_profile.interests.all()) # Optimized to use prefetch
-             score += len(my_interests.intersection(c_interests)) * 2
-             
-             # District
-             if c_profile.district == profile.district: score += 5
-             
-             ordered_photos = sorted(c.photos.all(), key=lambda p: (not p.is_primary, p.id))
-             available_photos = [
-                 p.image.url for p in ordered_photos
-                 if _photo_is_available(p, media_root, stored_paths)
-             ]
-             return {
-                "user_id": c.id,
-                "first_name": c_profile.first_name,
-                "age": c_profile.age,
-                "district": c_profile.district,
-                "bio": c_profile.bio,
-                "is_verified": c_profile.is_verified,
-                "instagram_handle": getattr(c_profile, 'instagram_handle', ''),
-                "photos": available_photos,
-                "score": score,
-                "_is_demo": c.email in DEMO_EMAIL_SET,
-            }
 
         strict_list = list(candidates)
         media_root, stored_paths = _filter_available_photo_urls(strict_list)
         scored_results = []
         for c in strict_list:
-            res = score_user(c, media_root, stored_paths)
-            if res: scored_results.append(res)
+            res = _build_card_dict(c, profile, my_intents, my_interests, media_root, stored_paths)
+            if res:
+                scored_results.append(res)
 
         # Fallback: when user has no matching profiles (or only photoless ones), show available demo users
         if not scored_results or not any(r['photos'] for r in scored_results):
@@ -157,7 +164,7 @@ class DiscoveryView(views.APIView):
             fallback_list = list(base_candidates.filter(email__in=DEMO_EMAIL_SET).exclude(id__in=seen_ids))
             fb_media_root, fb_stored_paths = _filter_available_photo_urls(fallback_list)
             for c in fallback_list:
-                res = score_user(c, fb_media_root, fb_stored_paths)
+                res = _build_card_dict(c, profile, my_intents, my_interests, fb_media_root, fb_stored_paths)
                 if res:
                     scored_results.append(res)
 
@@ -169,8 +176,65 @@ class DiscoveryView(views.APIView):
         for item in scored_results:
             item.pop('_is_demo', None)
 
-        # Increased limit to 50 to ensure new users are visible
         resp = response.Response(scored_results[:50], status=status.HTTP_200_OK)
+        resp['X-Swipe-Limit-Reached'] = 'false'
+        return resp
+
+
+class ExploreUsersView(views.APIView):
+    """Randomized all-profiles swipe feed with subscription-gated Female/Male gender filtering."""
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def get(self, request):
+        user = request.user
+        profile, _ = Profile.objects.get_or_create(user=user)
+        gender_filter = (request.query_params.get('gender') or 'all').strip().lower()
+
+        if gender_filter not in ('all', 'female', 'male'):
+            return response.Response({"error": "Invalid gender filter."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if gender_filter in ('female', 'male') and not user.has_active_premium:
+            return response.Response(
+                {
+                    "error": "Upgrade to Premium to filter by Female or Male profiles.",
+                    "requires_subscription": True,
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        ensure_demo_users()
+
+        _, limit_reached = _reset_and_check_swipe_limit(user)
+        if limit_reached:
+            resp = response.Response([], status=status.HTTP_200_OK)
+            resp['X-Swipe-Limit-Reached'] = 'true'
+            return resp
+
+        candidates = _get_base_candidates(user)
+        if gender_filter in ('female', 'male'):
+            candidates = candidates.filter(profile__gender=gender_filter)
+
+        my_intents = set(profile.relationship_intents)
+        my_interests = set(profile.interests.values_list('id', flat=True))
+
+        candidate_list = list(candidates)
+        media_root, stored_paths = _filter_available_photo_urls(candidate_list)
+        cards = []
+        for c in candidate_list:
+            card = _build_card_dict(c, profile, my_intents, my_interests, media_root, stored_paths)
+            if not card:
+                continue
+            # Skip completely empty signups with neither a display name nor a photo
+            if not card['first_name'] and not card['photos']:
+                continue
+            card.pop('_is_demo', None)
+            cards.append(card)
+
+        # Randomize card order, then stably keep photo-backed cards first
+        random.shuffle(cards)
+        cards.sort(key=lambda x: 1 if x['photos'] else 0, reverse=True)
+
+        resp = response.Response(cards[:50], status=status.HTTP_200_OK)
         resp['X-Swipe-Limit-Reached'] = 'false'
         return resp
 

@@ -16,7 +16,7 @@ const Register = lazy(() => import('./pages/Register'));
 const Discovery = lazy(() => import('./pages/Discovery'));
 const ProfileSetup = lazy(() => import('./pages/ProfileSetup'));
 const ChatList = lazy(() => import('./pages/ChatList'));
-const PublicChat = lazy(() => import('./pages/PublicChat'));
+const Explore = lazy(() => import('./pages/Explore'));
 const ChatWindow = lazy(() => import('./pages/ChatWindow'));
 const Subscription = lazy(() => import('./pages/Subscription'));
 const Matches = lazy(() => import('./pages/Matches'));
@@ -86,7 +86,8 @@ function App() {
               <Route path="/matches" element={<Matches />} />
               <Route path="/profile/:userId" element={<PublicProfile />} />
               <Route path="/chat/:userId" element={<ChatWindow />} />
-              <Route path="/public-chat" element={<PublicChat />} />
+              <Route path="/explore" element={<Explore />} />
+              <Route path="/public-chat" element={<Navigate to="/explore" replace />} />
               <Route path="/chats" element={<ChatList />} />
               <Route path="/subscription" element={<Subscription />} />
               <Route path="/admin-dashboard" element={<AdminDashboard />} />
