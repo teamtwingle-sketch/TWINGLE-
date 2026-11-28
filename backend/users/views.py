@@ -6,7 +6,9 @@ from .serializers import RegisterSerializer, UserSerializer, MyTokenObtainPairSe
 from .models import User
 from reports.models import Report
 from payments.models import PaymentRequest
-from django.db.models import Count
+from django.db import transaction
+from django.db.models import Count, Q
+from django.utils import timezone
 from reports.serializers import ReportSerializer
 from payments.serializers import PaymentRequestSerializer
 from datetime import date, timedelta
@@ -84,6 +86,8 @@ class UserDeleteView(views.APIView):
 
     def delete(self, request):
         user = request.user
+        from matches.models import Match
+        Match.objects.filter(users=user).delete()
         user.delete()
         return Response({"status": "deleted"}, status=status.HTTP_204_NO_CONTENT)
 
@@ -104,10 +108,27 @@ class AdminBanUserView(views.APIView):
     def post(self, request, pk):
         try:
             user = User.objects.get(pk=pk)
+            if user.id == request.user.id:
+                return Response({"error": "Cannot ban yourself."}, status=400)
+            if user.is_superuser:
+                return Response({"error": "Cannot ban a superuser account."}, status=403)
             user.status = 'perm_banned'
-            user.is_active = False 
+            user.is_active = False
             user.save()
             return Response({"status": "banned"})
+        except User.DoesNotExist:
+            return Response(status=404)
+
+class AdminUnbanUserView(views.APIView):
+    permission_classes = [permissions.IsAuthenticated, IsAdminUser]
+
+    def post(self, request, pk):
+        try:
+            user = User.objects.get(pk=pk)
+            user.status = 'active'
+            user.is_active = True
+            user.save()
+            return Response({"status": "unbanned"})
         except User.DoesNotExist:
             return Response(status=404)
 
@@ -138,11 +159,15 @@ class AdminApprovePaymentView(views.APIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]
 
     def post(self, request, pk):
-        try:
-            payment = PaymentRequest.objects.get(pk=pk)
+        with transaction.atomic():
+            try:
+                payment = PaymentRequest.objects.select_for_update().select_related('user', 'plan').get(pk=pk)
+            except PaymentRequest.DoesNotExist:
+                return Response(status=404)
+
             if payment.status != 'pending':
-                return Response({"error": "Already processed"}, status=400)
-            
+                return Response({"error": "Payment has already been processed."}, status=400)
+
             payment.status = 'approved'
             payment.save()
 
@@ -159,20 +184,33 @@ class AdminApprovePaymentView(views.APIView):
             )
 
             return Response({"status": "approved"})
-        except PaymentRequest.DoesNotExist:
-            return Response(status=404)
 
 class AdminRejectPaymentView(views.APIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]
 
     def post(self, request, pk):
-        try:
-            payment = PaymentRequest.objects.get(pk=pk)
+        with transaction.atomic():
+            try:
+                payment = PaymentRequest.objects.select_for_update().select_related('user', 'plan').get(pk=pk)
+            except PaymentRequest.DoesNotExist:
+                return Response(status=404)
+
+            if payment.status != 'pending':
+                return Response({"error": "Payment has already been processed."}, status=400)
+
             payment.status = 'rejected'
             payment.save()
+
+            from .models import Notification
+            Notification.objects.create(
+                user=payment.user,
+                title="Payment Verification Rejected",
+                body=f"Your payment proof for {payment.plan.name} could not be verified. Please contact support or submit clear proof.",
+                type="system",
+                is_read=False
+            )
+
             return Response({"status": "rejected"})
-        except PaymentRequest.DoesNotExist:
-            return Response(status=404)
 
 # ----------------- ANALYTICS & VERIFICATION -----------------
 
@@ -180,9 +218,15 @@ class AdminStatsView(views.APIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]
 
     def get(self, request):
+        now = timezone.now()
+        today = timezone.localdate()
         total_users = User.objects.count()
-        new_users_today = User.objects.filter(date_joined__date=date.today()).count()
-        premium_users = User.objects.filter(is_premium=True).count()
+        new_users_today = User.objects.filter(date_joined__date=today).count()
+        premium_users = User.objects.filter(
+            Q(is_premium=True) | Q(tier__in=['gold', 'platinum'])
+        ).filter(
+            Q(premium_expiry__isnull=True) | Q(premium_expiry__gte=now)
+        ).count()
         pending_reports = Report.objects.filter(resolved=False).count()
         pending_payments = PaymentRequest.objects.filter(status='pending').count()
         
@@ -245,7 +289,7 @@ class AdminVerificationListView(generics.ListAPIView):
     
     def get_queryset(self):
         from profiles.models import Profile
-        return Profile.objects.filter(verification_status='pending')
+        return Profile.objects.filter(verification_status='pending').select_related('user').order_by('-updated_at')
 
 class AdminVerifyUserView(views.APIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]

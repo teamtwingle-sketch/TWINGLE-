@@ -171,65 +171,32 @@ const Explore = ({ onMatch: propOnMatch }) => {
 
     return (
         <div className="flex-1 flex flex-col w-full h-full relative overflow-hidden">
-            {/* Top Explore Bar + Subscription-Gated Gender Filters */}
-            <div className="px-4 md:px-8 pt-3 pb-2 bg-white/85 backdrop-blur-xl border-b border-slate-200/70 shrink-0 z-10">
-                <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <Users size={20} className="text-brand-primary" />
-                            <div>
-                                <h1 className="text-base md:text-lg font-black text-slate-900 leading-tight">Explore All Profiles</h1>
-                                <p className="text-[11px] font-medium text-slate-500">Random profiles across Twingle</p>
-                            </div>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => fetchExplore(genderFilter)}
-                            className="sm:hidden p-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 active:scale-95 transition-all"
-                            title="Shuffle Profiles"
-                        >
-                            <Shuffle size={16} />
-                        </button>
-                    </div>
-
+            {/* Top Explore Bar */}
+            <div className="px-4 md:px-8 py-2.5 bg-white/85 backdrop-blur-xl border-b border-slate-200/70 shrink-0 z-10">
+                <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2">
-                        <div className="flex flex-1 sm:flex-initial p-1 bg-slate-100 rounded-2xl shadow-inner gap-1">
-                            {FILTER_OPTIONS.map((opt) => {
-                                const isActive = genderFilter === opt.key;
-                                const locked = opt.requiresPremium && !isPremium;
-                                return (
-                                    <button
-                                        key={opt.key}
-                                        type="button"
-                                        onClick={() => handleFilterSelect(opt)}
-                                        className={`flex-1 sm:flex-initial px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95 ${
-                                            isActive
-                                                ? 'bg-white text-slate-900 shadow-xs'
-                                                : 'text-slate-500 hover:text-slate-800'
-                                        }`}
-                                    >
-                                        {locked && <Lock size={11} className="text-rose-500 shrink-0" />}
-                                        <span>{opt.label}</span>
-                                    </button>
-                                );
-                            })}
+                        <Users size={20} className="text-brand-primary shrink-0" />
+                        <div>
+                            <h1 className="text-base md:text-lg font-black text-slate-900 leading-tight">Explore All Profiles</h1>
+                            <p className="text-[11px] font-medium text-slate-500">Random profiles across Twingle</p>
                         </div>
-
-                        <button
-                            type="button"
-                            onClick={() => fetchExplore(genderFilter)}
-                            className="hidden sm:flex p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 active:scale-95 transition-all"
-                            title="Shuffle Profiles"
-                        >
-                            <Shuffle size={16} />
-                        </button>
                     </div>
+
+                    <button
+                        type="button"
+                        onClick={() => fetchExplore(genderFilter)}
+                        className="p-2 rounded-full sm:rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 active:scale-95 transition-all shrink-0"
+                        title="Shuffle Profiles"
+                        aria-label="Shuffle Profiles"
+                    >
+                        <Shuffle size={16} aria-hidden="true" />
+                    </button>
                 </div>
             </div>
 
-            {/* Swipe Card Stack */}
-            <div className="flex-1 flex flex-col p-4 pt-2 w-full relative overflow-hidden">
-                <div className="flex-1 relative w-full flex items-center justify-center my-2">
+            {/* Swipe Card Stack + Gender Filter Bar Under Card */}
+            <div className="flex-1 min-h-0 flex flex-col px-4 pt-2 pb-1 w-full relative overflow-hidden">
+                <div className="flex-1 min-h-0 relative w-full flex items-center justify-center my-1">
                     {loading ? (
                         <div className="flex items-center justify-center font-bold text-slate-400">
                             Shuffling profiles...
@@ -256,6 +223,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
                             </p>
                             <div className="mt-5 flex items-center justify-center gap-3">
                                 <button
+                                    type="button"
                                     onClick={() => fetchExplore(genderFilter)}
                                     className="px-4 py-2 bg-brand-primary text-white text-xs font-bold rounded-full hover:opacity-95"
                                 >
@@ -263,6 +231,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
                                 </button>
                                 {genderFilter !== 'all' && (
                                     <button
+                                        type="button"
                                         onClick={() => handleFilterSelect(FILTER_OPTIONS[0])}
                                         className="px-4 py-2 bg-slate-200 text-slate-700 text-xs font-bold rounded-full hover:bg-slate-300"
                                     >
@@ -272,6 +241,36 @@ const Explore = ({ onMatch: propOnMatch }) => {
                             </div>
                         </div>
                     )}
+                </div>
+
+                {/* Gender Filters Under Swiping Card */}
+                <div className="shrink-0 flex justify-center py-1 z-10">
+                    <div
+                        role="group"
+                        aria-label="Filter Explore profiles by gender"
+                        className="inline-flex items-center p-1 bg-slate-100 rounded-2xl shadow-inner gap-1 border border-slate-200/70"
+                    >
+                        {FILTER_OPTIONS.map((opt) => {
+                            const isActive = genderFilter === opt.key;
+                            const locked = opt.requiresPremium && !isPremium;
+                            return (
+                                <button
+                                    key={opt.key}
+                                    type="button"
+                                    aria-pressed={isActive}
+                                    onClick={() => handleFilterSelect(opt)}
+                                    className={`min-w-[68px] min-h-[34px] px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95 ${
+                                        isActive
+                                            ? 'bg-white text-slate-900 shadow-xs'
+                                            : 'text-slate-500 hover:text-slate-800'
+                                    }`}
+                                >
+                                    {locked && <Lock size={11} className="text-rose-500 shrink-0" aria-hidden="true" />}
+                                    <span>{opt.label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 <SwipeControls

@@ -9,7 +9,7 @@ from rest_framework_simplejwt.views import (
 )
 from users.views import (
     RegisterView, UserDetailView, MyTokenObtainPairView, UserDeleteView, GoogleLoginView,
-    AdminStatsView, AdminUserListView, AdminBanUserView,
+    AdminStatsView, AdminUserListView, AdminBanUserView, AdminUnbanUserView,
     AdminReportListView, AdminResolveReportView,
     AdminPaymentListView, AdminApprovePaymentView, AdminRejectPaymentView,
     RequestVerificationView, AdminVerificationListView, AdminVerifyUserView,
@@ -45,6 +45,7 @@ urlpatterns = [
     path('api/admin/stats/', AdminStatsView.as_view()),
     path('api/admin/users/', AdminUserListView.as_view()),
     path('api/admin/users/<int:pk>/ban/', AdminBanUserView.as_view()),
+    path('api/admin/users/<int:pk>/unban/', AdminUnbanUserView.as_view()),
     path('api/admin/reports/', AdminReportListView.as_view()),
     path('api/admin/reports/<int:pk>/resolve/', AdminResolveReportView.as_view()),
     path('api/admin/payments/', AdminPaymentListView.as_view()),

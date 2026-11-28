@@ -85,7 +85,23 @@ const AdminDashboard = () => {
             await api.post(`/admin/users/${id}/ban/`);
             toast.success('User banned');
             fetchUsers();
-        } catch (err) { toast.error('Failed'); }
+            if (activeTab === 'reports') fetchReports();
+            fetchStats();
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Failed to ban user');
+        }
+    };
+
+    const handleUnban = async (id) => {
+        if (!window.confirm('Restore this user account to active?')) return;
+        try {
+            await api.post(`/admin/users/${id}/unban/`);
+            toast.success('User unbanned');
+            fetchUsers();
+            fetchStats();
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Failed to unban user');
+        }
     };
 
     const handleResolve = async (id) => {
@@ -94,7 +110,9 @@ const AdminDashboard = () => {
             toast.success('Report resolved');
             fetchReports();
             fetchStats();
-        } catch (err) { toast.error('Failed'); }
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Failed to resolve report');
+        }
     };
 
     const handlePayment = async (id, action) => {
@@ -103,8 +121,12 @@ const AdminDashboard = () => {
             toast.success(`Payment ${action}ed`);
             fetchPayments();
             fetchStats();
-        } catch (err) { toast.error('Failed'); }
+        } catch (err) {
+            toast.error(err.response?.data?.error || `Failed to ${action} payment`);
+        }
     };
+
+    const myUserId = localStorage.getItem('user_id');
 
     if (loading) return <div className="p-8">Loading Dashboard...</div>;
     if (accessDenied) return <div className="p-8 text-center font-bold text-red-500">Admin access required.</div>;
@@ -116,23 +138,26 @@ const AdminDashboard = () => {
             </h1>
 
             {/* Stats Overview */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
                 <StatCard icon={<Users />} label="Total Users" value={stats?.total_users} color="bg-blue-500" />
                 <StatCard icon={<Users />} label="New Today" value={stats?.new_users_today} color="bg-indigo-500" />
+                <StatCard icon={<Check />} label="Active Premium" value={stats?.premium_users} color="bg-amber-500" />
                 <StatCard icon={<CreditCard />} label="Revenue" value={`₹${stats?.total_revenue || 0}`} color="bg-green-600" />
                 <StatCard icon={<Check />} label="Verified" value={stats?.verified_users} color="bg-teal-500" />
                 <StatCard icon={<AlertTriangle />} label="Pending Verif." value={stats?.pending_verifications} color="bg-orange-500" />
+                <StatCard icon={<AlertTriangle />} label="Pending Reports" value={stats?.pending_reports} color="bg-red-500" />
+                <StatCard icon={<CreditCard />} label="Pending Pay." value={stats?.pending_payments} color="bg-purple-500" />
                 <StatCard icon={<Users />} label="Males" value={stats?.gender_split?.male} color="bg-blue-400" />
                 <StatCard icon={<Users />} label="Females" value={stats?.gender_split?.female} color="bg-pink-400" />
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-4 border-b mb-6 overflow-x-auto">
+            <div className="flex gap-4 border-b mb-6 overflow-x-auto pb-2">
                 <TabButton label="Overview" active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} icon={<LayoutDashboard size={18} />} />
-                <TabButton label="Verifications" active={activeTab === 'verifications'} onClick={() => setActiveTab('verifications')} icon={<Check size={18} />} />
+                <TabButton label={`Verifications (${stats?.pending_verifications || 0})`} active={activeTab === 'verifications'} onClick={() => setActiveTab('verifications')} icon={<Check size={18} />} />
                 <TabButton label="Manage Users" active={activeTab === 'users'} onClick={() => setActiveTab('users')} icon={<Users size={18} />} />
-                <TabButton label="Reports" active={activeTab === 'reports'} onClick={() => setActiveTab('reports')} icon={<AlertTriangle size={18} />} />
-                <TabButton label="Payments" active={activeTab === 'payments'} onClick={() => setActiveTab('payments')} icon={<CreditCard size={18} />} />
+                <TabButton label={`Reports (${stats?.pending_reports || 0})`} active={activeTab === 'reports'} onClick={() => setActiveTab('reports')} icon={<AlertTriangle size={18} />} />
+                <TabButton label={`Payments (${stats?.pending_payments || 0})`} active={activeTab === 'payments'} onClick={() => setActiveTab('payments')} icon={<CreditCard size={18} />} />
             </div>
 
             {/* Content */}
@@ -162,8 +187,10 @@ const AdminDashboard = () => {
                                         ) : <div className="w-full h-full flex items-center justify-center text-xs text-slate-400 font-medium">No Image</div>}
                                     </div>
                                     <div className="flex-1">
-                                        <h3 className="font-bold text-lg">{v.first_name}, {v.age}</h3>
-                                        <p className="text-sm text-slate-500 mb-2">User ID: {v.id}</p>
+                                        <h3 className="font-bold text-lg">{v.first_name || 'User'}{v.age ? `, ${v.age}` : ''}</h3>
+                                        <p className="text-sm text-slate-500 mb-2">
+                                            {v.user_email || `User ID: ${v.user_id || v.id}`}
+                                        </p>
                                         <div className="flex gap-2 mt-2">
                                             <button onClick={() => handleVerification(v.id, 'approve')} className="bg-green-500 text-white px-3 py-1 rounded text-sm font-bold">Approve</button>
                                             <button onClick={() => handleVerification(v.id, 'reject')} className="bg-red-100 text-red-500 px-3 py-1 rounded text-sm font-bold border border-red-200">Reject</button>
@@ -192,15 +219,26 @@ const AdminDashboard = () => {
                                 <tr key={u.id}>
                                     <td className="p-4">
                                         <div className="font-bold">{u.email}</div>
-                                        <div className="text-xs text-slate-400">ID: {u.id}</div>
+                                        <div className="text-xs text-slate-400">
+                                            ID: {u.id}{u.is_staff || u.is_superuser ? ' • Staff' : ''}
+                                        </div>
                                     </td>
                                     <td className="p-4"><Badge status={u.status} /></td>
-                                    <td className="p-4">{u.is_premium ? 'Yes' : 'No'}</td>
+                                    <td className="p-4">{u.is_premium ? (u.tier || 'Yes') : 'No'}</td>
                                     <td className="p-4">
-                                        {u.status !== 'perm_banned' && (
-                                            <button onClick={() => handleBan(u.id)} className="text-red-500 hover:bg-red-50 p-2 rounded">
+                                        {(u.status === 'perm_banned' || u.status === 'temp_banned') ? (
+                                            <button
+                                                onClick={() => handleUnban(u.id)}
+                                                className="text-green-600 hover:bg-green-50 px-2.5 py-1 rounded-lg text-xs font-bold border border-green-200"
+                                            >
+                                                Unban
+                                            </button>
+                                        ) : (!u.is_superuser && !u.is_staff && String(u.id) !== myUserId) ? (
+                                            <button onClick={() => handleBan(u.id)} className="text-red-500 hover:bg-red-50 p-2 rounded" title="Ban User">
                                                 <Ban size={18} />
                                             </button>
+                                        ) : (
+                                            <span className="text-xs text-slate-300 font-semibold">—</span>
                                         )}
                                     </td>
                                 </tr>
@@ -214,22 +252,30 @@ const AdminDashboard = () => {
                 <div className="space-y-4">
                     {reports.length === 0 && <div className="text-slate-500">No reports.</div>}
                     {reports.map(r => (
-                        <div key={r.id} className="bg-white p-4 rounded-2xl shadow flex items-center justify-between">
+                        <div key={r.id} className="bg-white p-4 rounded-2xl shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
                                 <div className="font-bold text-red-500 flex items-center gap-2">
                                     <AlertTriangle size={16} /> {r.reason}
+                                    {r.reported_user_status && r.reported_user_status !== 'active' && (
+                                        <Badge status={r.reported_user_status} />
+                                    )}
                                 </div>
                                 <div className="text-sm text-slate-600 mt-1">
-                                    Reported User ID: {r.reported_user} by Reporter ID: {r.reporter}
+                                    Reported: <span className="font-semibold">{r.reported_user_email || `ID ${r.reported_user}`}</span> by <span className="font-semibold">{r.reporter_email || `ID ${r.reporter}`}</span>
                                 </div>
-                                <div className="text-sm italic text-slate-500">"{r.explanation}"</div>
+                                {r.explanation && <div className="text-sm italic text-slate-500 mt-0.5">"{r.explanation}"</div>}
                             </div>
-                            <div>
+                            <div className="flex items-center gap-2 shrink-0">
+                                {r.reported_user_status !== 'perm_banned' && (
+                                    <button onClick={() => handleBan(r.reported_user)} className="bg-red-50 text-red-600 border border-red-200 px-3 py-2 rounded-lg text-xs font-bold hover:bg-red-100">
+                                        Ban User
+                                    </button>
+                                )}
                                 {!r.resolved ? (
-                                    <button onClick={() => handleResolve(r.id)} className="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm">
+                                    <button onClick={() => handleResolve(r.id)} className="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
                                         Resolve
                                     </button>
-                                ) : <span className="text-green-500 font-bold">Resolved</span>}
+                                ) : <span className="text-green-500 font-bold text-sm">Resolved</span>}
                             </div>
                         </div>
                     ))}
@@ -333,6 +379,7 @@ const Badge = ({ status }) => {
     const colors = {
         active: 'bg-green-100 text-green-700',
         perm_banned: 'bg-red-100 text-red-700',
+        temp_banned: 'bg-rose-100 text-rose-700',
         under_review: 'bg-orange-100 text-orange-700'
     };
     return (

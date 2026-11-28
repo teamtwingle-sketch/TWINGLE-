@@ -18,6 +18,8 @@ class ProfileSerializer(serializers.ModelSerializer):
     interest_ids = serializers.ListField(
         child=serializers.IntegerField(), write_only=True, required=False
     )
+    user_id = serializers.IntegerField(source='user.id', read_only=True)
+    user_email = serializers.EmailField(source='user.email', read_only=True)
     photos = serializers.SerializerMethodField()
     is_premium = serializers.BooleanField(source='user.has_active_premium', read_only=True)
     premium_expiry = serializers.DateTimeField(source='user.premium_expiry', read_only=True)
@@ -42,7 +44,7 @@ class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
         fields = (
-            'id', 'first_name', 'dob', 'age', 'gender', 'interested_in',
+            'id', 'user_id', 'user_email', 'first_name', 'dob', 'age', 'gender', 'interested_in',
             'district', 'height_cm', 'relationship_intents', 'bio', 'instagram_handle',
             'interests', 'interest_ids', 'photos', 'is_premium', 'premium_expiry', 'is_staff',
             'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
@@ -89,6 +91,8 @@ class PublicProfileSerializer(ProfileSerializer):
         return Swipe.objects.filter(swiper=request.user, target=obj.user, action='like').exists()
 
 class BasicProfileSerializer(serializers.ModelSerializer):
+    user_id = serializers.IntegerField(source='user.id', read_only=True)
+    user_email = serializers.EmailField(source='user.email', read_only=True)
     photos = serializers.SerializerMethodField()
     is_matched = serializers.SerializerMethodField()
     has_liked = serializers.SerializerMethodField()

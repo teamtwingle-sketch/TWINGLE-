@@ -1,4 +1,5 @@
 from rest_framework import generics, permissions
+from rest_framework.exceptions import ValidationError
 from .models import Report, Block
 from .serializers import ReportSerializer, BlockSerializer
 
@@ -8,20 +9,23 @@ class ReportCreateView(generics.CreateAPIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def perform_create(self, serializer):
+        reported_user = serializer.validated_data['reported_user']
+        if reported_user.id == self.request.user.id:
+            raise ValidationError({"error": "You cannot report yourself."})
+
         report = serializer.save(reporter=self.request.user)
-        
-        # Check report count for automatic ban
-        reported_user = report.reported_user
-        count = Report.objects.filter(reported_user=reported_user).count()
-        
-        if count >= 3:
+
+        # Count distinct reporters so one user cannot spam auto-bans
+        distinct_reporters = Report.objects.filter(reported_user=reported_user).values('reporter').distinct().count()
+
+        if distinct_reporters >= 3 and reported_user.status == 'active':
             reported_user.status = 'under_review'
             reported_user.save()
-            
-        if count >= 10:
-             reported_user.status = 'temp_banned'
-             reported_user.save()
-             Report.objects.filter(reported_user=reported_user).update(action_taken="Auto-temp-banned (10+ reports)")
+
+        if distinct_reporters >= 10 and not reported_user.is_superuser:
+            reported_user.status = 'temp_banned'
+            reported_user.save()
+            Report.objects.filter(reported_user=reported_user).update(action_taken="Auto-temp-banned (10+ reporters)")
 
 class BlockCreateView(generics.CreateAPIView):
     queryset = Block.objects.all()

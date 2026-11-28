@@ -247,6 +247,9 @@ class CallViewSet(viewsets.ModelViewSet):
         if receiver_id_int == request.user.id:
             return response.Response({"error": "Cannot call yourself."}, status=status.HTTP_400_BAD_REQUEST)
 
+        if not User.objects.filter(id=receiver_id_int, status='active', is_active=True).exists():
+            return response.Response({"error": "Recipient not found."}, status=status.HTTP_404_NOT_FOUND)
+
         is_blocked = Block.objects.filter(
             Q(blocker=request.user, blocked_user_id=receiver_id_int) |
             Q(blocker_id=receiver_id_int, blocked_user=request.user)

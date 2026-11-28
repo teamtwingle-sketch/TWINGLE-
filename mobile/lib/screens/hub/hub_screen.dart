@@ -154,6 +154,29 @@ class _HubScreenState extends State<HubScreen> {
     );
   }
 
+  Widget _buildFilterBar() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: Colors.grey[200],
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildFilterChip('all', 'All'),
+              _buildFilterChip('female', 'Female', locked: !isPremium),
+              _buildFilterChip('male', 'Male', locked: !isPremium),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -166,27 +189,6 @@ class _HubScreenState extends State<HubScreen> {
             onPressed: () => fetchExplore(genderFilter),
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(44),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.grey[200],
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildFilterChip('all', 'All'),
-                  _buildFilterChip('female', 'Female', locked: !isPremium),
-                  _buildFilterChip('male', 'Male', locked: !isPremium),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -202,19 +204,21 @@ class _HubScreenState extends State<HubScreen> {
                   ),
                 )
               : users.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.people_outline, size: 64, color: Colors.grey),
-                          const SizedBox(height: 12),
-                          const Text('No more profiles to explore.'),
-                          TextButton(
-                            onPressed: () => fetchExplore(genderFilter),
-                            child: const Text('Refresh'),
-                          ),
-                        ],
-                      ),
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Spacer(),
+                        const Icon(Icons.people_outline, size: 64, color: Colors.grey),
+                        const SizedBox(height: 12),
+                        const Text('No more profiles to explore.'),
+                        TextButton(
+                          onPressed: () => fetchExplore(genderFilter),
+                          child: const Text('Refresh'),
+                        ),
+                        const Spacer(),
+                        _buildFilterBar(),
+                        const SizedBox(height: 16),
+                      ],
                     )
                   : Column(
                       children: [
@@ -226,8 +230,9 @@ class _HubScreenState extends State<HubScreen> {
                             cardBuilder: (context, index, _, __) => SwipeCard(user: users[index]),
                           ),
                         ),
+                        _buildFilterBar(),
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [

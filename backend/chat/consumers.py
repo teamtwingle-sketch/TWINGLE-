@@ -93,17 +93,18 @@ class ChatConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def get_user_from_token(self):
         try:
-            query_string = self.scope['query_string'].decode()
-            params = {}
-            if query_string:
-                params = dict(x.split('=') for x in query_string.split('&') if '=' in x)
-            
-            token_str = params.get('token')
-            if not token_str:
+            from urllib.parse import parse_qs
+            query_string = self.scope.get('query_string', b'').decode()
+            params = parse_qs(query_string)
+            token_list = params.get('token')
+            if not token_list:
                 return None
-                
-            access_token = AccessToken(token_str)
+
+            access_token = AccessToken(token_list[0])
             user_id = access_token.payload['user_id']
-            return User.objects.get(id=user_id)
-        except Exception as e:
+            user = User.objects.get(id=user_id)
+            if not user.is_active or user.status in ('perm_banned', 'temp_banned'):
+                return None
+            return user
+        except Exception:
             return None

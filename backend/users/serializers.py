@@ -22,11 +22,11 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            'id', 'email', 'status', 'tier', 'is_premium', 'premium_expiry',
+            'id', 'email', 'status', 'tier', 'is_premium', 'is_staff', 'is_superuser', 'premium_expiry',
             'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
         )
         read_only_fields = (
-            'id', 'status', 'tier', 'is_premium', 'premium_expiry',
+            'id', 'status', 'tier', 'is_premium', 'is_staff', 'is_superuser', 'premium_expiry',
             'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
         )
 

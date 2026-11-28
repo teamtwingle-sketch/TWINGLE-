@@ -162,17 +162,14 @@ const ProfileSetup = () => {
 
         try {
             const toastId = toast.loading("Uploading verification...");
-            await api.post('/verification/request/', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' }
-            });
+            await api.post('/verification/request/', formData);
             toast.update(toastId, { render: "Verification requested!", type: "success", isLoading: false, autoClose: 3000 });
 
-            // Update Local Count
             const currentMonth = new Date().toISOString().slice(0, 7);
             const newCount = (localAttempts.count || 0) + 1;
             localStorage.setItem('verification_attempts', JSON.stringify({ month: currentMonth, count: newCount }));
 
-            fetchProfile();
+            await fetchProfile();
             setCapturedImage(null);
         } catch (err) {
             toast.dismiss();

@@ -71,9 +71,7 @@ const Subscription = () => {
 
         setSubmitting(true);
         try {
-            await api.post('/payments/submit/', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' }
-            });
+            await api.post('/payments/submit/', formData);
             toast.success('Payment submitted for verification!');
             setScreenshot(null);
             fetchStatus();
@@ -291,7 +289,11 @@ const Subscription = () => {
                             type="file"
                             accept="image/*"
                             className="absolute inset-0 opacity-0 cursor-pointer"
-                            onChange={(e) => setScreenshot(e.target.files[0])}
+                            onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (file) setScreenshot(file);
+                            }}
                         />
                         {screenshot ? (
                             <span className="text-xs font-bold text-brand-primary">{screenshot.name}</span>

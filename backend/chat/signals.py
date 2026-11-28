@@ -8,10 +8,10 @@ from .models import ChatMessage
 @receiver(post_save, sender=ChatMessage)
 def send_chat_notification(sender, instance, created, **kwargs):
     if created:
-        channel_layer = get_channel_layer()
-        if not channel_layer: return
-        
         try:
+            channel_layer = get_channel_layer()
+            if not channel_layer:
+                return
             # Send to Recipient (Real-Time Notification)
             async_to_sync(channel_layer.group_send)(
                 f"user_{instance.receiver.id}",
