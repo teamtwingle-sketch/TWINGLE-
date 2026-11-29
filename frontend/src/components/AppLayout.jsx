@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId, useCallback } from 'react';
 import { Outlet, NavLink, Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
-import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff, Users } from 'lucide-react';
+import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff, Users, X, CheckCheck, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import api, { getMediaUrl, getWsUrl } from '../api/client';
 
@@ -35,6 +35,7 @@ const AppLayout = ({ children }) => {
         if (pathnameRef.current !== '/matches') {
             setNewMatchCount(prev => prev + 1);
         }
+        window.dispatchEvent(new Event('new-notification'));
         if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
     };
 
@@ -119,6 +120,7 @@ const AppLayout = ({ children }) => {
             if (pathnameRef.current !== '/matches') {
                 setNewMatchCount(prev => prev + 1);
             }
+            window.dispatchEvent(new Event('new-notification'));
         };
         window.addEventListener('trigger-new-match', handleNewMatch);
         return () => window.removeEventListener('trigger-new-match', handleNewMatch);
@@ -162,6 +164,17 @@ const AppLayout = ({ children }) => {
                             window.dispatchEvent(new Event('new-notification'));
                             if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
                         }
+                    } else if (data.type === 'system_notification') {
+                        window.dispatchEvent(new Event('new-notification'));
+                        if (data.title) {
+                            import('react-toastify').then(({ toast }) => {
+                                toast.info(data.body ? `${data.title} — ${data.body}` : data.title, {
+                                    autoClose: 5000
+                                });
+                            });
+                        }
+                    } else if (data.message && data.message.is_me === false && !isFullScreenRef.current) {
+                        setUnreadCount(prev => prev + 1);
                     }
                 } catch (err) { }
             };
@@ -344,69 +357,285 @@ const NavItem = ({ to, icon, label, badgeCount }) => (
     </NavLink>
 );
 
+const formatNotificationTime = (isoDate) => {
+    if (!isoDate) return '';
+    const date = new Date(isoDate);
+    if (Number.isNaN(date.getTime())) return '';
+    const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+    if (diffSec < 60) return 'Just now';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    return date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+};
+
 const NotificationBell = () => {
+    const navigate = useNavigate();
+    const popoverId = useId();
+    const popoverRef = useRef(null);
+    const hasLoadedRef = useRef(false);
+    const supportsPopover = typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
+
     const [open, setOpen] = useState(false);
+    const [loading, setLoading] = useState(false);
     const [notifications, setNotifications] = useState([]);
-    const [unread, setUnread] = useState(false);
+    const [unreadCount, setUnreadCount] = useState(0);
 
-    const toggle = () => {
-        if (!open) {
-            fetchNotifs(false);
-            setUnread(false);
-        }
-        setOpen(!open);
-    };
-
-    const fetchNotifs = async (markDot = true) => {
+    const fetchNotifs = useCallback(async (showSpinner = false) => {
+        if (showSpinner) setLoading(true);
         try {
             const res = await api.get('/notifications/');
             const list = Array.isArray(res.data) ? res.data : [];
             setNotifications(list);
-            if (markDot && list.some(n => !n.is_read)) {
-                setUnread(true);
+            hasLoadedRef.current = true;
+            const headerCount = res.headers?.['x-unread-notifications'];
+            const unread = headerCount !== undefined
+                ? Math.max(0, parseInt(headerCount, 10) || 0)
+                : list.filter(n => !n.is_read).length;
+            setUnreadCount(unread);
+        } catch (e) { }
+        finally {
+            if (showSpinner) setLoading(false);
+        }
+    }, []);
+
+    const markRead = useCallback(async (id = null) => {
+        try {
+            const payload = id !== null ? { id } : {};
+            const res = await api.post('/notifications/mark-read/', payload);
+            if (typeof res.data?.unread_count === 'number') {
+                setUnreadCount(res.data.unread_count);
+            } else if (id === null) {
+                setUnreadCount(0);
+            } else {
+                setUnreadCount(prev => Math.max(0, prev - 1));
             }
+            setNotifications(prev =>
+                prev.map(n => (id === null || n.id === id ? { ...n, is_read: true } : n))
+            );
+        } catch (e) { }
+    }, []);
+
+    const handleClearAll = async () => {
+        try {
+            await api.post('/notifications/clear/');
+            setNotifications([]);
+            setUnreadCount(0);
         } catch (e) { }
     };
 
+    const handleDeleteOne = async (e, id) => {
+        e.stopPropagation();
+        try {
+            const res = await api.delete(`/notifications/${id}/`);
+            setNotifications(prev => prev.filter(n => n.id !== id));
+            if (typeof res.data?.unread_count === 'number') {
+                setUnreadCount(res.data.unread_count);
+            } else {
+                setUnreadCount(prev => {
+                    const target = notifications.find(n => n.id === id);
+                    return target && !target.is_read ? Math.max(0, prev - 1) : prev;
+                });
+            }
+        } catch (err) { }
+    };
+
+    const closePanel = useCallback(() => {
+        if (supportsPopover && popoverRef.current?.matches(':popover-open')) {
+            popoverRef.current.hidePopover();
+        } else {
+            setOpen(false);
+        }
+    }, [supportsPopover]);
+
+    const handleItemClick = async (n) => {
+        if (!n.is_read) {
+            markRead(n.id);
+        }
+        closePanel();
+        const type = (n.type || '').toLowerCase();
+        const titleLower = (n.title || '').toLowerCase();
+        if (type === 'match') {
+            navigate(n.related_id ? `/chat/${n.related_id}` : '/matches');
+        } else if (type === 'verification') {
+            navigate('/profile-setup');
+        } else if (type === 'payment' || titleLower.includes('plan') || titleLower.includes('payment') || titleLower.includes('platinum') || titleLower.includes('gold')) {
+            navigate('/subscription');
+        } else if (type === 'message') {
+            navigate(n.related_id ? `/chat/${n.related_id}` : '/chats');
+        }
+    };
+
     useEffect(() => {
-        fetchNotifs(true);
-        const handleNewNotif = () => {
-            setUnread(true);
-            fetchNotifs(false);
+        fetchNotifs(false);
+        const handleNewNotif = () => fetchNotifs(false);
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') fetchNotifs(false);
         };
+        const pollTimer = setInterval(() => fetchNotifs(false), 60000);
         window.addEventListener('new-notification', handleNewNotif);
-        return () => window.removeEventListener('new-notification', handleNewNotif);
-    }, []);
+        document.addEventListener('visibilitychange', handleVisibility);
+        return () => {
+            clearInterval(pollTimer);
+            window.removeEventListener('new-notification', handleNewNotif);
+            document.removeEventListener('visibilitychange', handleVisibility);
+        };
+    }, [fetchNotifs]);
+
+    useEffect(() => {
+        if (!supportsPopover) return;
+        const el = popoverRef.current;
+        if (!el) return;
+
+        const onToggle = (e) => {
+            const isNowOpen = e.newState === 'open';
+            setOpen(isNowOpen);
+            if (isNowOpen) {
+                fetchNotifs(!hasLoadedRef.current);
+            }
+        };
+        el.addEventListener('toggle', onToggle);
+        return () => el.removeEventListener('toggle', onToggle);
+    }, [supportsPopover, fetchNotifs]);
+
+    useEffect(() => {
+        if (supportsPopover || !open) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [supportsPopover, open]);
+
+    const handleFallbackToggle = () => {
+        const next = !open;
+        setOpen(next);
+        if (next) {
+            fetchNotifs(!hasLoadedRef.current);
+        }
+    };
+
+    const panelContent = (
+        <div className="flex flex-col bg-white">
+            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-800 text-sm">Notifications</span>
+                    {unreadCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[10px] font-black">
+                            {unreadCount} new
+                        </span>
+                    )}
+                </div>
+                <div className="flex items-center gap-2">
+                    {unreadCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => markRead(null)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-primary hover:underline px-1.5 py-1 rounded-lg"
+                            title="Mark all as read"
+                        >
+                            <CheckCheck size={13} aria-hidden="true" /> Mark all
+                        </button>
+                    )}
+                    {notifications.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleClearAll}
+                            className="text-[11px] font-semibold text-slate-400 hover:text-slate-600 px-1.5 py-1 rounded-lg"
+                            title="Clear all notifications"
+                        >
+                            Clear
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={closePanel}
+                        aria-label="Close notifications"
+                        className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/60"
+                    >
+                        <X size={15} aria-hidden="true" />
+                    </button>
+                </div>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                {loading && notifications.length === 0 ? (
+                    <div className="p-8 text-center text-slate-400 text-xs font-semibold">Loading notifications...</div>
+                ) : notifications.length === 0 ? (
+                    <div className="p-8 text-center text-slate-400 text-sm">No notifications yet</div>
+                ) : (
+                    notifications.map(n => (
+                        <div
+                            key={n.id}
+                            className={`flex items-start gap-2 p-3.5 transition-colors hover:bg-slate-50 ${!n.is_read ? 'bg-rose-50/45' : ''}`}
+                        >
+                            <button
+                                type="button"
+                                onClick={() => handleItemClick(n)}
+                                className="flex-1 min-w-0 text-left"
+                            >
+                                <div className="flex items-center gap-2">
+                                    {!n.is_read && (
+                                        <span className="w-2 h-2 rounded-full bg-brand-primary shrink-0" aria-hidden="true" />
+                                    )}
+                                    <span className="font-bold text-sm text-slate-800 truncate">{n.title}</span>
+                                </div>
+                                <p className="text-xs text-slate-500 mt-1 leading-relaxed">{n.body}</p>
+                                <div className="text-[10px] text-slate-400 mt-1.5 font-medium">
+                                    {formatNotificationTime(n.created_at)}
+                                </div>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={(e) => handleDeleteOne(e, n.id)}
+                                aria-label="Delete notification"
+                                title="Delete notification"
+                                className="p-1.5 text-slate-300 hover:text-rose-500 rounded-lg transition-colors shrink-0"
+                            >
+                                <Trash2 size={13} aria-hidden="true" />
+                            </button>
+                        </div>
+                    ))
+                )}
+            </div>
+        </div>
+    );
 
     return (
         <div className="relative">
-            <button onClick={toggle} className="p-2 text-slate-500 hover:bg-slate-100 rounded-full relative">
-                <Bell size={20} />
-                {unread && <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>}
+            <button
+                type="button"
+                popoverTarget={supportsPopover ? popoverId : undefined}
+                onClick={supportsPopover ? undefined : handleFallbackToggle}
+                aria-expanded={open}
+                aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+                className="p-2 text-slate-500 hover:bg-slate-100 rounded-full relative transition-colors active:scale-95"
+            >
+                <Bell size={20} aria-hidden="true" />
+                {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[9px] font-black ring-2 ring-white">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                )}
             </button>
 
-            {open && (
-                <>
-                    <div className="fixed inset-0 z-40" onClick={() => setOpen(false)}></div>
-                    <div className="absolute right-0 top-12 w-80 bg-white rounded-2xl shadow-xl border border-slate-100 z-50 overflow-hidden">
-                        <div className="p-4 border-b bg-slate-50 font-bold text-slate-700 text-sm">Notifications</div>
-                        <div className="max-h-80 overflow-y-auto">
-                            {notifications.length === 0 ? (
-                                <div className="p-8 text-center text-slate-400 text-sm">No notifications yet</div>
-                            ) : (
-                                notifications.map(n => (
-                                    <div key={n.id} className={`p-4 border-b hover:bg-slate-50 ${!n.is_read ? 'bg-blue-50/50' : ''}`}>
-                                        <div className="font-bold text-sm text-slate-800">{n.title}</div>
-                                        <div className="text-xs text-slate-500 mt-1">{n.body}</div>
-                                        <div className="text-[10px] text-slate-400 mt-2 text-right">
-                                            {new Date(n.created_at).toLocaleDateString()}
-                                        </div>
-                                    </div>
-                                ))
-                            )}
+            {supportsPopover ? (
+                <div
+                    id={popoverId}
+                    ref={popoverRef}
+                    popover="auto"
+                    className="notification-popover w-[min(21rem,calc(100vw-1.5rem))] bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden p-0"
+                >
+                    {panelContent}
+                </div>
+            ) : (
+                open && (
+                    <>
+                        <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+                        <div className="fixed top-[4.5rem] right-3 z-50 w-[min(21rem,calc(100vw-1.5rem))] bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
+                            {panelContent}
                         </div>
-                    </div>
-                </>
+                    </>
+                )
             )}
         </div>
     );

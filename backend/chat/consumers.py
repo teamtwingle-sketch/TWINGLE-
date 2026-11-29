@@ -90,6 +90,14 @@ class ChatConsumer(AsyncWebsocketConsumer):
             'is_initiator': event.get('is_initiator', False)
         }))
 
+    async def system_notification(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'system_notification',
+            'title': event.get('title'),
+            'body': event.get('body'),
+            'notification_type': event.get('notification_type', 'system'),
+        }))
+
     @database_sync_to_async
     def get_user_from_token(self):
         try:

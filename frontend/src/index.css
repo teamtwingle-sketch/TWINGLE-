@@ -287,3 +287,32 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+/* Notification Popover (Top-layer & Viewport-Aware) */
+.notification-popover[popover] {
+  position: fixed;
+  inset: 4.5rem 0.75rem auto auto;
+  margin: 0;
+  width: min(21rem, calc(100vw - 1.5rem));
+  transform-origin: top right;
+}
+
+@media (min-width: 640px) {
+  @supports (position-area: block-end) {
+    .notification-popover[popover] {
+      inset: auto;
+      margin: 0;
+      margin-block-start: 0.5rem;
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+      max-inline-size: calc(100vw - 1.5rem);
+      transform-origin: top right;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notification-popover:is(:popover-open, .\:popover-open) {
+    animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}

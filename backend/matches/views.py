@@ -518,6 +518,9 @@ class UndoSwipeView(views.APIView):
             matches = Match.objects.filter(users=user).filter(users=last_swipe.target)
             if matches.exists():
                 matches.delete()
+                from users.models import Notification
+                Notification.objects.filter(type='match', user=user, related_id=last_swipe.target_id).delete()
+                Notification.objects.filter(type='match', user=last_swipe.target, related_id=user.id).delete()
             if is_demo_user(last_swipe.target):
                 Swipe.objects.filter(swiper=last_swipe.target, target=user).delete()
         

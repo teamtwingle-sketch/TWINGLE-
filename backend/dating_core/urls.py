@@ -13,7 +13,7 @@ from users.views import (
     AdminReportListView, AdminResolveReportView,
     AdminPaymentListView, AdminApprovePaymentView, AdminRejectPaymentView,
     RequestVerificationView, AdminVerificationListView, AdminVerifyUserView,
-    NotificationListView
+    NotificationListView, NotificationMarkReadView, NotificationDeleteView, NotificationClearView
 )
 from profiles.views import ProfileDetailView, PublicProfileDetailView, InterestListView, UserPhotoViewSet
 from django.views.generic import TemplateView
@@ -40,6 +40,9 @@ urlpatterns = [
     path('api/auth/delete/', UserDeleteView.as_view(), name='auth_delete'),
     path('api/auth/google/', GoogleLoginView.as_view(), name='auth_google'),
     path('api/notifications/', NotificationListView.as_view(), name='notifications'),
+    path('api/notifications/mark-read/', NotificationMarkReadView.as_view(), name='notifications_mark_read'),
+    path('api/notifications/clear/', NotificationClearView.as_view(), name='notifications_clear'),
+    path('api/notifications/<int:pk>/', NotificationDeleteView.as_view(), name='notification_delete'),
 
     # Admin Dashboard API
     path('api/admin/stats/', AdminStatsView.as_view()),

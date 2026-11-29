@@ -48,4 +48,5 @@ class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
         from .models import Notification
         model = Notification
-        fields = '__all__'
+        fields = ('id', 'title', 'body', 'type', 'is_read', 'created_at', 'related_id')
+        read_only_fields = ('id', 'title', 'body', 'type', 'created_at', 'related_id')

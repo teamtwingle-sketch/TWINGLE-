@@ -140,6 +140,14 @@ class RedeemCouponView(views.APIView):
                 admin_note=f"Redeemed 90-day coupon code: {code}"
             )
 
+            from users.views import _create_and_push_notification
+            _create_and_push_notification(
+                user=user,
+                title="Platinum Unlocked! 👑",
+                body="Your 90-day Platinum subscription is now active.",
+                notif_type="payment",
+            )
+
         expiry_date = user.premium_expiry.date() if hasattr(user.premium_expiry, 'date') else user.premium_expiry
         days_left = (expiry_date - now.date()).days
 

@@ -155,6 +155,40 @@ class AdminPaymentListView(generics.ListAPIView):
     serializer_class = PaymentRequestSerializer
     queryset = PaymentRequest.objects.all().order_by('-created_at')
 
+def _create_and_push_notification(user, title, body, notif_type='system', related_id=None):
+    from django.db import transaction
+    from .models import Notification
+
+    Notification.objects.create(
+        user=user,
+        title=title,
+        body=body,
+        type=notif_type,
+        related_id=related_id,
+        is_read=False
+    )
+
+    def _push_ws():
+        try:
+            from channels.layers import get_channel_layer
+            from asgiref.sync import async_to_sync
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    f"user_{user.id}",
+                    {
+                        "type": "system_notification",
+                        "title": title,
+                        "body": body,
+                        "notification_type": notif_type,
+                    }
+                )
+        except Exception:
+            pass
+
+    transaction.on_commit(_push_ws)
+
+
 class AdminApprovePaymentView(views.APIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]
 
@@ -174,13 +208,11 @@ class AdminApprovePaymentView(views.APIView):
             user = payment.user
             user.activate_subscription(payment.plan.duration_days, payment.plan.name)
 
-            from .models import Notification
-            Notification.objects.create(
+            _create_and_push_notification(
                 user=user,
                 title=f"{payment.plan.name} Activated! 🎉",
                 body=f"Your {payment.plan.name} plan ({payment.plan.duration_days} days) is now active.",
-                type="system",
-                is_read=False
+                notif_type="payment",
             )
 
             return Response({"status": "approved"})
@@ -201,13 +233,11 @@ class AdminRejectPaymentView(views.APIView):
             payment.status = 'rejected'
             payment.save()
 
-            from .models import Notification
-            Notification.objects.create(
+            _create_and_push_notification(
                 user=payment.user,
                 title="Payment Verification Rejected",
                 body=f"Your payment proof for {payment.plan.name} could not be verified. Please contact support or submit clear proof.",
-                type="system",
-                is_read=False
+                notif_type="payment",
             )
 
             return Response({"status": "rejected"})
@@ -297,29 +327,28 @@ class AdminVerifyUserView(views.APIView):
     def post(self, request, pk):
         action = request.data.get('action') # approve, reject
         from profiles.models import Profile
-        from .models import Notification
         try:
-            profile = Profile.objects.get(pk=pk)
+            profile = Profile.objects.select_related('user').get(pk=pk)
             if action == 'approve':
                 profile.is_verified = True
                 profile.verification_status = 'verified'
-                Notification.objects.create(
+                _create_and_push_notification(
                     user=profile.user,
                     title="You are Verified! ☑️",
                     body="Congratulations! Your profile has been verified by our team.",
-                    type="verification",
-                    is_read=False
+                    notif_type="verification",
                 )
             elif action == 'reject':
                 profile.is_verified = False
                 profile.verification_status = 'rejected'
-                Notification.objects.create(
+                _create_and_push_notification(
                     user=profile.user,
                     title="Verification Failed ⚠️",
                     body="Your verification request was rejected. Please try again with a clear photo.",
-                    type="verification",
-                    is_read=False
+                    notif_type="verification",
                 )
+            else:
+                return Response({"error": "Invalid verification action."}, status=400)
             profile.save()
             return Response({"status": "success"})
         except Profile.DoesNotExist:
@@ -332,5 +361,58 @@ class NotificationListView(generics.ListAPIView):
     
     def get_queryset(self):
         from .models import Notification
-        # Return last 20 notifications
-        return Notification.objects.filter(user=self.request.user).order_by('-created_at')[:20]
+        return Notification.objects.filter(user=self.request.user).order_by('-created_at')[:30]
+
+    def list(self, request, *args, **kwargs):
+        from .models import Notification
+        resp = super().list(request, *args, **kwargs)
+        unread_count = Notification.objects.filter(user=request.user, is_read=False).count()
+        resp['X-Unread-Notifications'] = str(unread_count)
+        return resp
+
+
+class NotificationMarkReadView(views.APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from .models import Notification
+        notif_id = request.data.get('id')
+        if notif_id is not None:
+            try:
+                notif_id = int(notif_id)
+            except (TypeError, ValueError):
+                return Response({"error": "Invalid notification id."}, status=400)
+            updated = Notification.objects.filter(
+                pk=notif_id,
+                user=request.user,
+                is_read=False
+            ).update(is_read=True)
+        else:
+            updated = Notification.objects.filter(
+                user=request.user,
+                is_read=False
+            ).update(is_read=True)
+
+        remaining = Notification.objects.filter(user=request.user, is_read=False).count()
+        return Response({"status": "ok", "updated": updated, "unread_count": remaining})
+
+
+class NotificationDeleteView(views.APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def delete(self, request, pk):
+        from .models import Notification
+        deleted, _ = Notification.objects.filter(pk=pk, user=request.user).delete()
+        if not deleted:
+            return Response({"error": "Notification not found."}, status=404)
+        remaining = Notification.objects.filter(user=request.user, is_read=False).count()
+        return Response({"status": "deleted", "unread_count": remaining})
+
+
+class NotificationClearView(views.APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from .models import Notification
+        deleted, _ = Notification.objects.filter(user=request.user).delete()
+        return Response({"status": "cleared", "deleted": deleted, "unread_count": 0})
