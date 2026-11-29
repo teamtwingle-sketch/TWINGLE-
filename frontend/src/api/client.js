@@ -10,6 +10,12 @@ export const BACKEND_ORIGIN = API_BASE_URL.startsWith('http')
     ? API_BASE_URL.replace(/\/api\/?$/, '')
     : '';
 
+export const DEFAULT_AVATAR_PLACEHOLDER =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffe4e6'/%3E%3Cstop offset='100%25' stop-color='%23fce7f3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='150' height='150' fill='url(%23g)'/%3E%3Ccircle cx='75' cy='58' r='26' fill='%23fda4af'/%3E%3Cpath d='M32 136c4-24 22-38 43-38s39 14 43 38' fill='%23fda4af'/%3E%3C/svg%3E";
+
+export const DEFAULT_CARD_PLACEHOLDER =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 600'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23fff1f2'/%3E%3Cstop offset='100%25' stop-color='%23fce7f3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='400' height='600' fill='url(%23bg)'/%3E%3Ccircle cx='200' cy='230' r='64' fill='%23fda4af'/%3E%3Cpath d='M92 430c12-64 52-104 108-104s96 40 108 104' fill='%23fda4af'/%3E%3C/svg%3E";
+
 export const getMediaUrl = (path, fallback = '') => {
     if (!path) return fallback;
     if (

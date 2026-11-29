@@ -1,5 +1,6 @@
 import React from 'react';
 import { Smartphone, Download, CheckCircle, Apple } from 'lucide-react';
+import { toast } from 'react-toastify';
 
 const DownloadApp = () => {
     return (
@@ -38,7 +39,8 @@ const DownloadApp = () => {
 
                     {/* iOS Button */}
                     <button
-                        onClick={() => alert("iOS App is coming soon to the App Store!")}
+                        type="button"
+                        onClick={() => toast.info("iOS App is coming soon to the App Store!")}
                         className="group flex items-center justify-center gap-4 bg-slate-900 text-white p-4 rounded-2xl shadow-xl hover:bg-slate-800 active:scale-95 transition-all text-left"
                     >
                         <Apple size={28} className="text-slate-300 group-hover:text-white transition-colors" />

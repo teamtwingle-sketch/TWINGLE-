@@ -205,7 +205,8 @@ const AdminDashboard = () => {
 
             {activeTab === 'users' && (
                 <div className="bg-white rounded-2xl shadow overflow-hidden">
-                    <table className="w-full text-left">
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[640px] text-left">
                         <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
                             <tr>
                                 <th className="p-4">User</th>
@@ -245,6 +246,7 @@ const AdminDashboard = () => {
                             ))}
                         </tbody>
                     </table>
+                    </div>
                 </div>
             )}
 
@@ -287,7 +289,8 @@ const AdminDashboard = () => {
                     {payments.length === 0 ? (
                         <div className="p-8 text-center text-slate-500">No pending payments found.</div>
                     ) : (
-                        <table className="w-full text-left">
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[680px] text-left">
                             <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
                                 <tr>
                                     <th className="p-4">User Details</th>
@@ -346,6 +349,7 @@ const AdminDashboard = () => {
                                 ))}
                             </tbody>
                         </table>
+                        </div>
                     )}
                 </div>
             )}
@@ -355,7 +359,7 @@ const AdminDashboard = () => {
 
 const StatCard = ({ icon, label, value, color }) => (
     <div className="bg-white p-4 rounded-2xl shadow flex items-center gap-4">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-white ${color}`}>
+        <div className={`w-12 h-12 shrink-0 rounded-xl flex items-center justify-center text-white ${color}`}>
             {icon}
         </div>
         <div>

@@ -157,10 +157,10 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const currentBatch = users.slice(currentIndex, currentIndex + 2).reverse();
 
     return (
-        <div className="flex-1 flex flex-col p-4 w-full h-full relative overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 w-full h-full relative overflow-hidden">
             <h1 className="sr-only">Twingle - The No. 1 Mallu Dating App for Malayalis | Best Malayalam Dating Site</h1>
 
-            <div className="flex-1 relative w-full flex items-center justify-center my-4">
+            <div className="flex-1 min-h-0 relative w-full flex items-center justify-center my-2 sm:my-4">
                 {limitReached ? (
                     <LimitReachedNotice
                         onUpgrade={() => navigate('/subscription')}

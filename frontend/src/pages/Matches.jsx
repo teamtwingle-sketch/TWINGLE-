@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api, { getMediaUrl } from '../api/client';
+import api, { getMediaUrl, DEFAULT_CARD_PLACEHOLDER } from '../api/client';
 import { MessageCircle, Heart, Lock } from 'lucide-react';
 
 const Matches = () => {
@@ -93,15 +93,18 @@ const Matches = () => {
                                 {matches.map(match => (
                                     <div key={match.id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden shadow-sm group cursor-pointer active:scale-95 hover:shadow-md transition-all" onClick={() => navigate(`/chat/${match.user_id}`)}>
                                         <img
-                                            src={getMediaUrl(match.photo, 'https://via.placeholder.com/150')}
+                                            src={getMediaUrl(match.photo, DEFAULT_CARD_PLACEHOLDER)}
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                             alt={match.name}
-                                            onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=User'; }}
+                                            onError={(e) => {
+                                                e.currentTarget.onerror = null;
+                                                e.currentTarget.src = DEFAULT_CARD_PLACEHOLDER;
+                                            }}
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
                                         <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
                                             <p className="font-[800] text-white text-[17px] drop-shadow-md leading-tight">{match.name}</p>
-                                            <button className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center shadow-[0_4px_12px_rgba(236,72,153,0.4)] transform transition active:scale-90 shrink-0">
+                                            <button type="button" aria-label={`Message ${match.name}`} className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center shadow-[0_4px_12px_rgba(236,72,153,0.4)] transform transition active:scale-90 shrink-0">
                                                 <MessageCircle size={18} fill="white" className="text-white" />
                                             </button>
                                         </div>
@@ -140,10 +143,13 @@ const Matches = () => {
                                 {receivedLikes.map(user => (
                                     <div key={user.user_id} className={`relative aspect-[3/4] rounded-[24px] overflow-hidden shadow-sm transition-transform ${isPremium ? 'active:scale-95 cursor-pointer' : 'cursor-pointer'}`} onClick={() => isPremium ? navigate(`/profile/${user.user_id}`) : navigate('/subscription')}>
                                         <img
-                                            src={getMediaUrl(user.photo, 'https://via.placeholder.com/150')}
+                                            src={getMediaUrl(user.photo, DEFAULT_CARD_PLACEHOLDER)}
                                             className={`w-full h-full object-cover transition-all ${!isPremium ? 'blur-xl scale-125 saturate-200 contrast-125 brightness-110' : ''}`}
                                             alt={isPremium ? user.name : "Someone"}
-                                            onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=User'; }}
+                                            onError={(e) => {
+                                                e.currentTarget.onerror = null;
+                                                e.currentTarget.src = DEFAULT_CARD_PLACEHOLDER;
+                                            }}
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
                                         
@@ -174,12 +180,15 @@ const Matches = () => {
                         sentLikes.length > 0 ? (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 lg:gap-6">
                                 {sentLikes.map(user => (
-                                    <div key={user.user_id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden opacity-90 border-[3px] border-slate-200/50 active:scale-95 transition-transform" onClick={() => navigate(`/profile/${user.user_id}`)}>
+                                    <div key={user.user_id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden opacity-90 border-[3px] border-slate-200/50 cursor-pointer active:scale-95 transition-transform" onClick={() => navigate(`/profile/${user.user_id}`)}>
                                         <img
-                                            src={getMediaUrl(user.photo, 'https://via.placeholder.com/150')}
+                                            src={getMediaUrl(user.photo, DEFAULT_CARD_PLACEHOLDER)}
                                             className="w-full h-full object-cover saturate-[50%]"
                                             alt={user.name}
-                                            onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=User'; }}
+                                            onError={(e) => {
+                                                e.currentTarget.onerror = null;
+                                                e.currentTarget.src = DEFAULT_CARD_PLACEHOLDER;
+                                            }}
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/10 flex items-center justify-center">
                                             <span className="px-4 py-1.5 bg-white/20 backdrop-blur-md rounded-full text-white text-[11px] font-black tracking-wider border border-white/40 shadow-xl uppercase">Pending</span>

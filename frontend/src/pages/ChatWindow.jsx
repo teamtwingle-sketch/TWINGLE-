@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Send, Mic, Phone, PhoneIncoming, PhoneOff, MoreVertical, X, AlertTriangle, Ban, ChevronDown, Volume2, MicOff, Video, Image as ImageIcon, Smile, CheckCheck } from 'lucide-react';
-import api, { getMediaUrl, getWsUrl } from '../api/client';
+import api, { getMediaUrl, getWsUrl, DEFAULT_AVATAR_PLACEHOLDER } from '../api/client';
 import { toast } from 'react-toastify';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Peer } from 'peerjs';
@@ -809,12 +809,24 @@ const ChatWindow = () => {
         return diff < 60 ? `${Math.floor(diff)}m ago` : 'offline';
     };
 
-    const partnerAvatarUrl = getMediaUrl(otherUser?.photos?.[0]?.image, 'https://via.placeholder.com/150');
+    const partnerAvatarUrl = getMediaUrl(otherUser?.photos?.[0]?.image, DEFAULT_AVATAR_PLACEHOLDER);
     const callPartnerName = (incomingCallInfo && callStatus === 'incoming' ? incomingCallInfo.caller_name : null) || otherUser?.first_name || 'User';
     const callPartnerPhoto = getMediaUrl(
         incomingCallInfo && callStatus === 'incoming' ? incomingCallInfo.caller_photo : otherUser?.photos?.[0]?.image,
-        'https://via.placeholder.com/150'
+        DEFAULT_AVATAR_PLACEHOLDER
     );
+
+    useEffect(() => {
+        if (!showSafetyMenu && !showReportModal) return;
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') {
+                setShowSafetyMenu(false);
+                setShowReportModal(false);
+            }
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
+    }, [showSafetyMenu, showReportModal]);
 
     return (
         <div className="fixed inset-0 w-full h-full bg-[#eaeff5] z-50 flex flex-col overflow-hidden supports-[height:100dvh]:h-[100dvh]">
@@ -832,6 +844,8 @@ const ChatWindow = () => {
                 <div className="max-w-4xl mx-auto w-full flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <button
+                            type="button"
+                            aria-label="Back to messages"
                             onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/chats'))}
                             className="p-2 -ml-2 rounded-full hover:bg-slate-100 text-slate-700 transition-colors active:scale-95 touch-manipulation"
                         >
@@ -843,7 +857,11 @@ const ChatWindow = () => {
                                 <img
                                     src={partnerAvatarUrl}
                                     className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100 shadow-md"
-                                    alt=""
+                                    alt={otherUser?.first_name || 'User'}
+                                    onError={(e) => {
+                                        e.currentTarget.onerror = null;
+                                        e.currentTarget.src = DEFAULT_AVATAR_PLACEHOLDER;
+                                    }}
                                 />
                                 {partnerStatus?.is_online && <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full shadow-sm"></span>}
                             </div>
@@ -862,35 +880,48 @@ const ChatWindow = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
-                        <button onClick={startCall} className="p-2.5 rounded-full text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-all active:scale-95 touch-manipulation">
+                        <button type="button" onClick={startCall} aria-label="Start voice call" className="p-2.5 rounded-full text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-all active:scale-95 touch-manipulation">
                             <Phone size={20} strokeWidth={2.5} />
                         </button>
-                        <button onClick={() => toast.info("Video call coming soon!")} className="p-2.5 rounded-full text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-all active:scale-95 touch-manipulation">
+                        <button type="button" onClick={() => toast.info("Video call coming soon!")} aria-label="Video call" className="p-2.5 rounded-full text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-all active:scale-95 touch-manipulation">
                             <Video size={20} strokeWidth={2.5} />
                         </button>
                         <div className="relative">
-                            <button onClick={() => setShowSafetyMenu(!showSafetyMenu)} className={`p-2.5 rounded-full transition-all active:scale-95 touch-manipulation ${showSafetyMenu ? "bg-slate-200 text-slate-900" : "text-slate-600 hover:text-slate-800"}`}>
+                            <button
+                                type="button"
+                                onClick={() => setShowSafetyMenu(!showSafetyMenu)}
+                                aria-label="Safety options"
+                                aria-expanded={showSafetyMenu}
+                                className={`p-2.5 rounded-full transition-all active:scale-95 touch-manipulation ${showSafetyMenu ? "bg-slate-200 text-slate-900" : "text-slate-600 hover:text-slate-800"}`}
+                            >
                                 <MoreVertical size={20} strokeWidth={2.5} />
                             </button>
 
                             <AnimatePresence>
                                 {showSafetyMenu && (
-                                    <motion.div
-                                        initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                                        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                                        className="absolute top-12 right-0 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden z-20 origin-top-right py-1.5 ring-1 ring-black/5"
-                                    >
-                                        <button onClick={() => navigate(`/profile/${userId}`)} className="w-full text-left px-4 py-3 text-sm font-semibold hover:bg-slate-50 text-slate-700 flex items-center gap-3">
-                                            View Profile
-                                        </button>
-                                        <button onClick={() => { setShowReportModal(true); setShowSafetyMenu(false); }} className="w-full text-left px-4 py-3 text-sm font-semibold hover:bg-slate-50 text-orange-500 flex items-center gap-3">
-                                            <AlertTriangle size={16} /> Report
-                                        </button>
-                                        <button onClick={handleBlock} className="w-full text-left px-4 py-3 text-sm font-semibold hover:bg-red-50 text-red-600 flex items-center gap-3">
-                                            <Ban size={16} /> Block User
-                                        </button>
-                                    </motion.div>
+                                    <>
+                                        <div
+                                            className="fixed inset-0 z-10"
+                                            onClick={() => setShowSafetyMenu(false)}
+                                            aria-hidden="true"
+                                        />
+                                        <motion.div
+                                            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                                            exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                                            className="absolute top-12 right-0 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden z-20 origin-top-right py-1.5 ring-1 ring-black/5"
+                                        >
+                                            <button type="button" onClick={() => { setShowSafetyMenu(false); navigate(`/profile/${userId}`); }} className="w-full text-left px-4 py-3 text-sm font-semibold hover:bg-slate-50 text-slate-700 flex items-center gap-3">
+                                                View Profile
+                                            </button>
+                                            <button type="button" onClick={() => { setShowReportModal(true); setShowSafetyMenu(false); }} className="w-full text-left px-4 py-3 text-sm font-semibold hover:bg-slate-50 text-orange-500 flex items-center gap-3">
+                                                <AlertTriangle size={16} /> Report
+                                            </button>
+                                            <button type="button" onClick={() => { setShowSafetyMenu(false); handleBlock(); }} className="w-full text-left px-4 py-3 text-sm font-semibold hover:bg-red-50 text-red-600 flex items-center gap-3">
+                                                <Ban size={16} /> Block User
+                                            </button>
+                                        </motion.div>
+                                    </>
                                 )}
                             </AnimatePresence>
                         </div>
@@ -995,11 +1026,13 @@ const ChatWindow = () => {
                         </div>
 
                         <button
+                            type="button"
                             onClick={handleSend}
                             disabled={!input.trim()}
-                            className={`p-3.5 rounded-2xl transition-all duration-200 transform shrink-0 touch-manipulation ${input.trim() ? 'bg-gradient-to-tr from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-200 hover:shadow-rose-300 active:scale-95 rotate-3' : 'bg-slate-100 text-slate-300 scale-100'}`}
+                            aria-label="Send message"
+                            className={`p-3.5 rounded-2xl transition-all duration-200 transform shrink-0 touch-manipulation ${input.trim() ? 'bg-gradient-to-tr from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-200 hover:shadow-rose-300 active:scale-95 rotate-3' : 'bg-slate-100 text-slate-300 scale-100 cursor-not-allowed'}`}
                         >
-                            {input.trim() ? <Send size={22} className="ml-0.5" strokeWidth={2.5} /> : <Mic size={24} strokeWidth={2} />}
+                            <Send size={22} className="ml-0.5" strokeWidth={2.5} />
                         </button>
                     </div>
                 </div>
@@ -1024,7 +1057,15 @@ const ChatWindow = () => {
                             <div className="relative mb-6">
                                 <div className="absolute inset-0 bg-white/20 rounded-full animate-ping opacity-50" />
                                 <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white/20 shadow-2xl relative z-10">
-                                    <img src={callPartnerPhoto} className="w-full h-full object-cover" alt="" />
+                                    <img
+                                        src={callPartnerPhoto}
+                                        className="w-full h-full object-cover"
+                                        alt={callPartnerName}
+                                        onError={(e) => {
+                                            e.currentTarget.onerror = null;
+                                            e.currentTarget.src = DEFAULT_AVATAR_PLACEHOLDER;
+                                        }}
+                                    />
                                 </div>
                             </div>
                             <h2 className="text-4xl font-black text-white tracking-tight mb-2">{callPartnerName}</h2>
@@ -1071,14 +1112,13 @@ const ChatWindow = () => {
                             ) : (
                                 <div className="flex flex-col gap-8 items-center w-full">
                                     <div className="flex gap-6">
-                                        <button onClick={toggleMute} className={`w-14 h-14 rounded-full flex items-center justify-center backdrop-blur-md transition-all ${isMuted ? 'bg-white text-slate-900' : 'bg-white/10 text-white hover:bg-white/20'}`}>
+                                        <button
+                                            type="button"
+                                            onClick={toggleMute}
+                                            aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+                                            className={`w-14 h-14 rounded-full flex items-center justify-center backdrop-blur-md transition-all ${isMuted ? 'bg-white text-slate-900' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                                        >
                                             {isMuted ? <MicOff size={24} /> : <Mic size={24} />}
-                                        </button>
-                                        <button className="w-14 h-14 rounded-full flex items-center justify-center bg-white/10 text-white hover:bg-white/20 backdrop-blur-md pointer-events-none opacity-50">
-                                            <Volume2 size={24} />
-                                        </button>
-                                        <button className="w-14 h-14 rounded-full flex items-center justify-center bg-white/10 text-white hover:bg-white/20 backdrop-blur-md pointer-events-none opacity-50">
-                                            <Video size={24} />
                                         </button>
                                     </div>
 
@@ -1099,14 +1139,29 @@ const ChatWindow = () => {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
+                        onClick={() => setShowReportModal(false)}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Report User"
                         className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
                     >
                         <motion.div
                             initial={{ scale: 0.9, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
+                            onClick={(e) => e.stopPropagation()}
                             className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl"
                         >
-                            <h3 className="font-bold text-xl mb-4 text-slate-800">Report User</h3>
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="font-bold text-xl text-slate-800">Report User</h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowReportModal(false)}
+                                    aria-label="Close report dialog"
+                                    className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
                             <div className="space-y-2.5 mb-4 max-h-60 overflow-y-auto">
                                 {REPORT_REASONS.map(r => (
                                     <label key={r.value} className="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition-colors">
@@ -1123,8 +1178,8 @@ const ChatWindow = () => {
                                 onChange={(e) => setReportExplanation(e.target.value)}
                             />
                             <div className="flex gap-3">
-                                <button onClick={() => setShowReportModal(false)} className="flex-1 py-3 bg-slate-100 font-bold text-slate-600 rounded-xl hover:bg-slate-200">Cancel</button>
-                                <button onClick={handleReport} className="flex-1 py-3 bg-red-500 font-bold text-white rounded-xl hover:bg-red-600 shadow-lg shadow-red-200">Submit Report</button>
+                                <button type="button" onClick={() => setShowReportModal(false)} className="flex-1 py-3 bg-slate-100 font-bold text-slate-600 rounded-xl hover:bg-slate-200">Cancel</button>
+                                <button type="button" onClick={handleReport} className="flex-1 py-3 bg-red-500 font-bold text-white rounded-xl hover:bg-red-600 shadow-lg shadow-red-200">Submit Report</button>
                             </div>
                         </motion.div>
                     </motion.div>

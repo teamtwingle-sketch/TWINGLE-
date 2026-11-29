@@ -10,6 +10,16 @@ class ApiClient {
     return 'https://twingle-production.up.railway.app/api';
   }
 
+  static String get origin => baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+
+  static String getMediaUrl(String path) {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+    final normalized = path.startsWith('/') ? path : '/$path';
+    return '$origin$normalized';
+  }
+
   final Dio _dio = Dio(BaseOptions(
     baseUrl: baseUrl,
     connectTimeout: const Duration(seconds: 10),

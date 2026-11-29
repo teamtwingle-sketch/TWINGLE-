@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../api/client.dart';
 import '../../providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,9 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
+    final photoUrl = (user != null && user.photos.isNotEmpty)
+        ? ApiClient.getMediaUrl(user.photos[0])
+        : '';
 
     return Scaffold(
       appBar: AppBar(
@@ -28,9 +33,26 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                    CircleAvatar(
                      radius: 50,
-                     backgroundImage: NetworkImage(
-                       user.photos.isNotEmpty ? (user.photos[0].startsWith('http') ? user.photos[0] : 'http://10.0.2.2:8000${user.photos[0]}') : 'https://via.placeholder.com/150'
-                     ),
+                     backgroundColor: const Color(0xFFFFE4E6),
+                     child: photoUrl.isNotEmpty
+                         ? ClipOval(
+                             child: CachedNetworkImage(
+                               imageUrl: photoUrl,
+                               width: 100,
+                               height: 100,
+                               fit: BoxFit.cover,
+                               errorWidget: (context, url, error) => const Icon(
+                                 Icons.person_rounded,
+                                 size: 48,
+                                 color: Color(0xFFFDA4AF),
+                               ),
+                             ),
+                           )
+                         : const Icon(
+                             Icons.person_rounded,
+                             size: 48,
+                             color: Color(0xFFFDA4AF),
+                           ),
                    ),
                    const SizedBox(height: 16),
                    Text(

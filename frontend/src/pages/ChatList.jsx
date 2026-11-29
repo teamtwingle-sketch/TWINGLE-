@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api, { getMediaUrl } from '../api/client';
+import api, { getMediaUrl, DEFAULT_AVATAR_PLACEHOLDER } from '../api/client';
 import { toast } from 'react-toastify';
-import { Search, MoreHorizontal } from 'lucide-react';
+import { Search, Heart, X } from 'lucide-react';
 
 const ChatList = () => {
     const [chats, setChats] = useState([]);
@@ -60,8 +60,14 @@ const ChatList = () => {
                 <div className="sticky top-0 bg-white/90 backdrop-blur-xl z-10 px-6 pt-6 pb-4 border-b border-slate-50">
                     <div className="flex justify-between items-center mb-4">
                         <h1 className="text-3xl font-black text-slate-800 tracking-tight">Messages</h1>
-                        <button className="p-2 bg-slate-50 rounded-full text-slate-400 hover:text-slate-600">
-                            <MoreHorizontal size={20} />
+                        <button
+                            type="button"
+                            onClick={() => navigate('/matches')}
+                            aria-label="View Matches"
+                            title="View Matches"
+                            className="p-2.5 bg-rose-50 rounded-full text-rose-500 hover:bg-rose-100 active:scale-95 transition-all"
+                        >
+                            <Heart size={20} />
                         </button>
                     </div>
 
@@ -71,10 +77,21 @@ const ChatList = () => {
                         <input
                             type="text"
                             placeholder="Search matches..."
+                            aria-label="Search matches"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full bg-slate-100 border-none rounded-2xl py-3 pl-10 pr-4 text-sm font-semibold text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-rose-500/20 focus:bg-white transition-all"
+                            className="w-full bg-slate-100 border-none rounded-2xl py-3 pl-10 pr-10 text-sm font-semibold text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-rose-500/20 focus:bg-white transition-all"
                         />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchQuery('')}
+                                aria-label="Clear search"
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition-colors"
+                            >
+                                <X size={15} />
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -88,10 +105,13 @@ const ChatList = () => {
                         >
                             <div className="relative">
                                 <img
-                                    src={getMediaUrl(chat.photo, 'https://via.placeholder.com/150')}
+                                    src={getMediaUrl(chat.photo, DEFAULT_AVATAR_PLACEHOLDER)}
                                     className="w-16 h-16 rounded-full object-cover bg-slate-100 ring-2 ring-white shadow-sm group-hover:ring-rose-100 transition-all"
                                     alt={chat.name}
-                                    onError={(e) => { e.target.src = 'https://via.placeholder.com/150'; }}
+                                    onError={(e) => {
+                                        e.currentTarget.onerror = null;
+                                        e.currentTarget.src = DEFAULT_AVATAR_PLACEHOLDER;
+                                    }}
                                 />
                                 {chat.unread_count > 0 && (
                                     <span className="absolute top-0 right-0 w-4 h-4 bg-rose-500 rounded-full border-2 border-white"></span>

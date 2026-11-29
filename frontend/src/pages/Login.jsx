@@ -4,11 +4,12 @@ import { useNavigate, Link } from 'react-router-dom';
 import api from '../api/client';
 import { toast } from 'react-toastify';
 import { GoogleLogin } from '@react-oauth/google';
-import { Heart, Sparkles } from 'lucide-react';
+import { Heart, Sparkles, Eye, EyeOff } from 'lucide-react';
 
 const Login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const navigate = useNavigate();
 
@@ -34,7 +35,7 @@ const Login = () => {
 
     return (
         <div className="min-h-[100dvh] flex flex-col justify-center items-center gradient-bg p-4 overflow-y-auto">
-            <div className="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-md">
+            <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-2xl w-full max-w-md">
                 <div className="flex flex-col items-center mb-8">
                     <div className="w-16 h-16 bg-brand-primary/10 flex items-center justify-center rounded-2xl mb-4">
                         <Sparkles className="text-brand-primary w-10 h-10 fill-brand-primary" />
@@ -45,9 +46,11 @@ const Login = () => {
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+                        <label htmlFor="login-email" className="block text-sm font-medium text-slate-700 mb-1">Email</label>
                         <input
+                            id="login-email"
                             type="email"
+                            autoComplete="email"
                             className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-all outline-none"
                             placeholder="kuttan@example.com"
                             value={email}
@@ -56,15 +59,27 @@ const Login = () => {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
-                        <input
-                            type="password"
-                            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-all outline-none"
-                            placeholder="••••••••"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            required
-                        />
+                        <label htmlFor="login-password" className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                        <div className="relative">
+                            <input
+                                id="login-password"
+                                type={showPassword ? 'text' : 'password'}
+                                autoComplete="current-password"
+                                className="w-full px-4 py-3 pr-11 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-all outline-none"
+                                placeholder="••••••••"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                required
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(v => !v)}
+                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 transition-colors"
+                            >
+                                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </button>
+                        </div>
                     </div>
 
                     <button
@@ -82,7 +97,7 @@ const Login = () => {
                         <div className="relative flex justify-center text-sm"><span className="px-2 bg-white text-slate-500">Or continue with</span></div>
                     </div>
 
-                    <div className="mt-6 flex justify-center">
+                    <div className="mt-6 flex justify-center w-full overflow-hidden">
                         <GoogleLogin
                             onSuccess={async (credentialResponse) => {
                                 try {
@@ -103,7 +118,7 @@ const Login = () => {
                             theme="filled_blue"
                             shape="pill"
                             size="large"
-                            width="300"
+                            width="280"
                         />
                     </div>
                 </div>

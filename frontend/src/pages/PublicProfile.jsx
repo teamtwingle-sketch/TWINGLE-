@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import api, { getMediaUrl } from '../api/client';
+import api, { getMediaUrl, DEFAULT_CARD_PLACEHOLDER } from '../api/client';
 import { ChevronLeft, MapPin, MessageCircle, ChevronRight, Check, Heart, X, Instagram, ExternalLink } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-toastify';
@@ -84,7 +84,7 @@ const PublicProfile = () => {
     const photos = Array.isArray(user.photos) ? user.photos : [];
     const currentPhotoRaw = photos[currentPhotoIndex];
     const currentPhotoPath = typeof currentPhotoRaw === 'string' ? currentPhotoRaw : currentPhotoRaw?.image;
-    const activePhoto = getMediaUrl(currentPhotoPath, 'https://via.placeholder.com/400x600');
+    const activePhoto = getMediaUrl(currentPhotoPath, DEFAULT_CARD_PLACEHOLDER);
 
     const nextPhoto = () => {
         if (currentPhotoIndex < photos.length - 1) {
@@ -123,7 +123,10 @@ const PublicProfile = () => {
                         transition={{ duration: 0.4 }}
                         className="w-full h-full object-cover"
                         alt={user.first_name || 'User'}
-                        onError={(e) => { e.target.src = 'https://via.placeholder.com/400x600?text=No+Image'; }}
+                        onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = DEFAULT_CARD_PLACEHOLDER;
+                        }}
                     />
                 </AnimatePresence>
 

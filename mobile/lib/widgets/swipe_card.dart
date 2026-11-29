@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../api/client.dart';
 import '../models/user.dart';
 
 class SwipeCard extends StatelessWidget {
@@ -9,17 +10,26 @@ class SwipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Construct absolute URL helper
-    // Assuming api client base url handling, but for images we need absolute mostly
-    String getImageUrl(String path) {
-       if (path.startsWith('http')) return path;
-       final normalized = path.startsWith('/') ? path : '/$path';
-       return 'https://twingle-production.up.railway.app$normalized';
-    }
+    final imageUrl = user.photos.isNotEmpty
+        ? ApiClient.getMediaUrl(user.photos[0])
+        : '';
 
-    final imageUrl = user.photos.isNotEmpty 
-        ? getImageUrl(user.photos[0]) 
-        : 'https://via.placeholder.com/400x600';
+    Widget fallbackAvatar() => Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFE4E6), Color(0xFFFCE7F3)],
+            ),
+          ),
+          child: const Center(
+            child: Icon(
+              Icons.person_rounded,
+              size: 96,
+              color: Color(0xFFFDA4AF),
+            ),
+          ),
+        );
 
     return Container(
       decoration: BoxDecoration(
@@ -38,12 +48,15 @@ class SwipeCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CachedNetworkImage(
-               imageUrl: imageUrl,
-               fit: BoxFit.cover,
-               placeholder: (context, url) => const Center(child: CircularProgressIndicator()),
-               errorWidget: (context, url, error) => const Icon(Icons.error),
-            ),
+            imageUrl.isNotEmpty
+                ? CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) =>
+                        const Center(child: CircularProgressIndicator()),
+                    errorWidget: (context, url, error) => fallbackAvatar(),
+                  )
+                : fallbackAvatar(),
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(

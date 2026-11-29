@@ -238,7 +238,6 @@ const ProfileSetup = () => {
             return toast.error("You must be at least 18 years old to use Twingle.");
         }
         if (!profile.relationship_intents || profile.relationship_intents.length === 0) return toast.error('Select at least one intent');
-        if (profile.photos && profile.photos.length === 0) return toast.warning('Please add a photo to start matching!');
 
         const cleanInstagram = profile.instagram_handle
             ? profile.instagram_handle
@@ -268,7 +267,11 @@ const ProfileSetup = () => {
                 ...prev,
                 instagram_handle: res.data?.instagram_handle ?? cleanInstagram
             }));
-            toast.success('Profile updated successfully!');
+            if (!profile.photos || profile.photos.length === 0) {
+                toast.info('Profile details saved! Add at least one photo to start matching.');
+            } else {
+                toast.success('Profile updated successfully!');
+            }
         } catch (err) {
             console.error("Profile update error:", err);
             const errorMsg = err.response?.data ?
@@ -314,6 +317,7 @@ const ProfileSetup = () => {
                     </div>
                     <div className="flex gap-2">
                         <button
+                            type="button"
                             onClick={async () => {
                                 if (window.confirm("Are you sure you want to PERMANENTLY delete your account? This action cannot be undone.")) {
                                     try {
@@ -325,12 +329,16 @@ const ProfileSetup = () => {
                             }}
                             className="p-2.5 bg-red-50 text-red-500 rounded-full hover:bg-red-100 active:scale-95 transition-all"
                             title="Delete Account"
+                            aria-label="Delete Account"
                         >
                             <X size={18} strokeWidth={2.5} />
                         </button>
                         <button
+                            type="button"
                             onClick={handleLogout}
                             className="p-2.5 bg-slate-50 text-slate-500 rounded-full hover:bg-slate-100 active:scale-95 transition-all"
+                            title="Log Out"
+                            aria-label="Log Out"
                         >
                             <LogOut size={18} strokeWidth={2.5} />
                         </button>
@@ -381,7 +389,7 @@ const ProfileSetup = () => {
                             </div>
                         )}
 
-                        {profile.photos?.map((photo) => (
+                        {profile.photos?.map((photo, idx) => (
                             <div key={photo.id} className="relative flex-shrink-0 w-[100px] h-[140px] rounded-3xl overflow-hidden shadow-md snap-center border-2 border-white bg-slate-100">
                                 {brokenPhotos[photo.id] ? (
                                     <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-rose-50 text-rose-500">
@@ -396,6 +404,11 @@ const ProfileSetup = () => {
                                         alt="Profile"
                                         onError={() => setBrokenPhotos(prev => ({ ...prev, [photo.id]: true }))}
                                     />
+                                )}
+                                {(idx === 0 || photo.is_primary) && (
+                                    <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-rose-500/90 text-white text-[10px] font-black uppercase tracking-wider shadow-sm">
+                                        Main
+                                    </span>
                                 )}
                                 <button
                                     type="button"
@@ -412,6 +425,7 @@ const ProfileSetup = () => {
                                     }}
                                     className="absolute top-1.5 right-1.5 bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white p-1.5 rounded-full z-10"
                                     title="Delete photo"
+                                    aria-label="Delete photo"
                                 >
                                     <X size={12} strokeWidth={3} />
                                 </button>

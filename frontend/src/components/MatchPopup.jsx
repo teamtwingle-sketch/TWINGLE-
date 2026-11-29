@@ -1,13 +1,26 @@
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Heart, MessageCircle } from 'lucide-react';
-import { getMediaUrl } from '../api/client';
+import { Heart, MessageCircle, X } from 'lucide-react';
+import { getMediaUrl, DEFAULT_AVATAR_PLACEHOLDER } from '../api/client';
 
 const MatchPopup = ({ user, match, onClose, onChat }) => {
+    useEffect(() => {
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') onClose?.();
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
+    }, [onClose]);
+
     return (
         <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            onClick={onClose}
+            role="dialog"
+            aria-modal="true"
+            aria-label="It's a Match"
             style={{ zIndex: 9999 }}
             className="fixed inset-0 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
         >
@@ -15,8 +28,19 @@ const MatchPopup = ({ user, match, onClose, onChat }) => {
                 initial={{ scale: 0.5, opacity: 0, y: 50 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 transition={{ type: "spring", damping: 15, stiffness: 300 }}
+                onClick={(e) => e.stopPropagation()}
                 className="relative w-full max-w-md bg-white rounded-3xl p-6 text-center shadow-2xl overflow-hidden"
             >
+                {/* Close button */}
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close match popup"
+                    className="absolute top-4 right-4 z-20 p-2 rounded-full bg-slate-100/90 text-slate-600 hover:bg-slate-200 active:scale-95 transition-all"
+                >
+                    <X size={18} />
+                </button>
+
                 {/* Background Decor */}
                 <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-br from-rose-400 to-orange-500 opacity-20" />
 
@@ -32,9 +56,13 @@ const MatchPopup = ({ user, match, onClose, onChat }) => {
                         className="w-24 h-24 rounded-full border-4 border-white shadow-xl overflow-hidden -rotate-6"
                     >
                         <img
-                            src={user.photo || 'https://via.placeholder.com/150'}
+                            src={getMediaUrl(user?.photo, DEFAULT_AVATAR_PLACEHOLDER)}
                             className="w-full h-full object-cover"
                             alt="You"
+                            onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.src = DEFAULT_AVATAR_PLACEHOLDER;
+                            }}
                         />
                     </motion.div>
                     {/* Heart Icon */}
@@ -54,16 +82,20 @@ const MatchPopup = ({ user, match, onClose, onChat }) => {
                         className="w-24 h-24 rounded-full border-4 border-white shadow-xl overflow-hidden rotate-6"
                     >
                         <img
-                            src={getMediaUrl(match.photo || match.partner_photo, 'https://via.placeholder.com/150')}
+                            src={getMediaUrl(match.photo || match.partner_photo, DEFAULT_AVATAR_PLACEHOLDER)}
                             className="w-full h-full object-cover"
-                            alt={match.name || match.partner_name}
-                            onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=User'; }}
+                            alt={match.name || match.partner_name || 'Match'}
+                            onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.src = DEFAULT_AVATAR_PLACEHOLDER;
+                            }}
                         />
                     </motion.div>
                 </div>
 
                 <div className="space-y-3 relative z-10">
                     <button
+                        type="button"
                         onClick={() => onChat(match.user_id || match.partner_id)}
                         className="w-full py-3.5 bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold rounded-xl shadow-lg shadow-rose-200 active:scale-95 transition-transform flex items-center justify-center gap-2"
                     >
@@ -71,6 +103,7 @@ const MatchPopup = ({ user, match, onClose, onChat }) => {
                         Send a Message
                     </button>
                     <button
+                        type="button"
                         onClick={onClose}
                         className="w-full py-3.5 bg-slate-100 text-slate-600 font-bold rounded-xl hover:bg-slate-200 active:scale-95 transition-all"
                     >
@@ -115,6 +148,12 @@ const MatchPopup = ({ user, match, onClose, onChat }) => {
                         from { opacity: 0; }
                         50% { opacity: 1; }
                         to { transform: translateY(350px); }
+                    }
+                    @media (prefers-reduced-motion: reduce) {
+                        .confetti-piece {
+                            animation: none !important;
+                            display: none;
+                        }
                     }
                 `}</style>
             </motion.div>

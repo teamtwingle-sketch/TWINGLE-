@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
-import { Heart, X, Undo, Zap, MapPin, Check, Instagram } from 'lucide-react';
-import { getMediaUrl } from '../api/client';
+import { Heart, X, Undo, Zap, MapPin, Check, Instagram, ChevronLeft, ChevronRight } from 'lucide-react';
+import { getMediaUrl, DEFAULT_CARD_PLACEHOLDER } from '../api/client';
 
 export const SwipeCard = ({ user, onSwipe, onTap }) => {
     const x = useMotionValue(0);
@@ -52,11 +52,14 @@ export const SwipeCard = ({ user, onSwipe, onTap }) => {
         >
             <div className="relative w-full h-full bg-white rounded-[32px] overflow-hidden shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-white/50 ring-1 ring-slate-900/5">
                 <img
-                    src={getMediaUrl(user.photos?.[0], 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=600')}
+                    src={getMediaUrl(user.photos?.[0], DEFAULT_CARD_PLACEHOLDER)}
                     className="w-full h-full object-cover pointer-events-none"
                     alt={user.first_name}
                     data-testid="swipe-card-img"
-                    onError={(e) => { e.target.src = 'https://via.placeholder.com/400x600?text=No+Image'; }}
+                    onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = DEFAULT_CARD_PLACEHOLDER;
+                    }}
                 />
 
                 {/* Indicators */}
@@ -88,77 +91,136 @@ export const SwipeCard = ({ user, onSwipe, onTap }) => {
     );
 };
 
-export const ProfileDetailsModal = ({ user, onClose }) => (
-    <motion.div
-        initial={{ opacity: 0, y: 100 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 100 }}
-        className="absolute inset-0 z-50 bg-white/95 backdrop-blur-xl p-6 overflow-y-auto"
-    >
-        <div className="max-w-xl mx-auto relative pt-2">
-            <button
-                onClick={onClose}
-                className="absolute top-4 right-4 p-2 bg-slate-100 rounded-full text-slate-500"
-            >
-                <X />
-            </button>
-            <div className="mt-8">
-                <div className="w-full aspect-[3/4] rounded-2xl overflow-hidden shadow-lg mb-6">
-                    <img
-                        src={getMediaUrl(user.photos?.[0], 'https://via.placeholder.com/400x600?text=No+Image')}
-                        className="w-full h-full object-cover"
-                        alt={user.first_name}
-                        onError={(e) => { e.target.src = 'https://via.placeholder.com/400x600?text=No+Image'; }}
-                    />
-                </div>
-                <div className="flex items-center gap-2">
-                    <h2 className="text-3xl font-black text-slate-900">{user.first_name}{user.age ? `, ${user.age}` : ''}</h2>
-                    {user.is_verified && <div className="bg-blue-500 text-white rounded-full p-1"><Check size={16} strokeWidth={4} /></div>}
-                </div>
-                <div className="flex items-center gap-1 text-slate-500 font-medium mt-1">
-                    <MapPin size={18} />
-                    <span className="capitalize">{user.district || 'Kerala'}</span>
-                </div>
+export const ProfileDetailsModal = ({ user, onClose }) => {
+    const photos = Array.isArray(user?.photos) ? user.photos : [];
+    const [photoIdx, setPhotoIdx] = useState(0);
 
-                <div className="mt-6">
-                    <h3 className="font-bold text-slate-900 mb-2">About</h3>
-                    <p className="text-slate-600 leading-relaxed text-lg italic">
-                        "{user.bio || 'Seeking a meaningful connection...'}"
-                    </p>
-                </div>
+    useEffect(() => {
+        setPhotoIdx(0);
+    }, [user?.user_id, user?.id]);
 
-                {user.instagram_handle && (
-                    <div className="mt-6 p-4 rounded-2xl bg-gradient-to-r from-pink-50 via-rose-50 to-purple-50 border border-pink-100 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white shadow-xs">
-                                <Instagram size={20} strokeWidth={2.3} />
+    useEffect(() => {
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') onClose?.();
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
+    }, [onClose]);
+
+    const activePhoto = getMediaUrl(photos[photoIdx], DEFAULT_CARD_PLACEHOLDER);
+
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 100 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 100 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${user.first_name || 'User'} profile details`}
+            className="absolute inset-0 z-50 bg-white/95 backdrop-blur-xl p-6 overflow-y-auto"
+        >
+            <div className="max-w-xl mx-auto relative pt-2">
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close profile details"
+                    className="sticky top-2 ml-auto z-20 flex items-center justify-center p-2.5 bg-white/90 hover:bg-slate-100 rounded-full text-slate-600 shadow-md border border-slate-200/70 transition-colors"
+                >
+                    <X size={20} />
+                </button>
+                <div className="mt-2">
+                    <div className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden shadow-lg mb-6 bg-slate-100">
+                        {photos.length > 1 && (
+                            <div className="absolute top-3 left-3 right-3 z-10 flex gap-1.5">
+                                {photos.map((_, idx) => (
+                                    <div
+                                        key={idx}
+                                        className={`h-1 flex-1 rounded-full transition-colors ${idx === photoIdx ? 'bg-white' : 'bg-white/40'}`}
+                                    />
+                                ))}
                             </div>
-                            <div>
-                                <span className="text-[10px] font-black text-rose-600 uppercase tracking-wider block">Instagram</span>
-                                <span className="text-sm font-bold text-slate-800">@{user.instagram_handle.replace(/^@/, '')}</span>
-                            </div>
-                        </div>
-                        <a
-                            href={`https://instagram.com/${user.instagram_handle.replace(/^@/, '')}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="px-3.5 py-2 bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white text-xs font-bold rounded-xl shadow-xs hover:opacity-90 transition-opacity flex items-center gap-1"
-                        >
-                            View ↗
-                        </a>
+                        )}
+                        <img
+                            src={activePhoto}
+                            className="w-full h-full object-cover"
+                            alt={user.first_name || 'User'}
+                            onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.src = DEFAULT_CARD_PLACEHOLDER;
+                            }}
+                        />
+                        {photos.length > 1 && (
+                            <>
+                                <button
+                                    type="button"
+                                    aria-label="Previous photo"
+                                    onClick={() => setPhotoIdx(i => Math.max(0, i - 1))}
+                                    disabled={photoIdx === 0}
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/45 text-white disabled:opacity-30 hover:bg-black/65 transition-all"
+                                >
+                                    <ChevronLeft size={20} />
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label="Next photo"
+                                    onClick={() => setPhotoIdx(i => Math.min(photos.length - 1, i + 1))}
+                                    disabled={photoIdx >= photos.length - 1}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/45 text-white disabled:opacity-30 hover:bg-black/65 transition-all"
+                                >
+                                    <ChevronRight size={20} />
+                                </button>
+                            </>
+                        )}
                     </div>
-                )}
+                    <div className="flex items-center gap-2">
+                        <h2 className="text-3xl font-black text-slate-900">{user.first_name}{user.age ? `, ${user.age}` : ''}</h2>
+                        {user.is_verified && <div className="bg-blue-500 text-white rounded-full p-1"><Check size={16} strokeWidth={4} /></div>}
+                    </div>
+                    <div className="flex items-center gap-1 text-slate-500 font-medium mt-1">
+                        <MapPin size={18} />
+                        <span className="capitalize">{user.district || 'Kerala'}</span>
+                    </div>
 
-                <div className="mt-8 p-4 bg-brand-primary/5 rounded-2xl border border-brand-primary/10">
-                    <p className="text-center text-sm font-semibold text-brand-primary">
-                        Match with {user.first_name} to see full profile!
-                    </p>
+                    <div className="mt-6">
+                        <h3 className="font-bold text-slate-900 mb-2">About</h3>
+                        <p className="text-slate-600 leading-relaxed text-lg italic">
+                            "{user.bio || 'Seeking a meaningful connection...'}"
+                        </p>
+                    </div>
+
+                    {user.instagram_handle && (
+                        <div className="mt-6 p-4 rounded-2xl bg-gradient-to-r from-pink-50 via-rose-50 to-purple-50 border border-pink-100 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white shadow-xs">
+                                    <Instagram size={20} strokeWidth={2.3} />
+                                </div>
+                                <div>
+                                    <span className="text-[10px] font-black text-rose-600 uppercase tracking-wider block">Instagram</span>
+                                    <span className="text-sm font-bold text-slate-800">@{user.instagram_handle.replace(/^@/, '')}</span>
+                                </div>
+                            </div>
+                            <a
+                                href={`https://instagram.com/${user.instagram_handle.replace(/^@/, '')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="px-3.5 py-2 bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white text-xs font-bold rounded-xl shadow-xs hover:opacity-90 transition-opacity flex items-center gap-1"
+                            >
+                                View ↗
+                            </a>
+                        </div>
+                    )}
+
+                    <div className="mt-8 p-4 bg-brand-primary/5 rounded-2xl border border-brand-primary/10">
+                        <p className="text-center text-sm font-semibold text-brand-primary">
+                            Match with {user.first_name} to see full profile!
+                        </p>
+                    </div>
                 </div>
             </div>
-        </div>
-    </motion.div>
-);
+        </motion.div>
+    );
+};
 
 export const OutOfSwipesView = ({ isOpen = true, onUpgrade, onClose }) => {
     const dialogRef = useRef(null);
@@ -299,28 +361,36 @@ export const SwipeControls = ({ onUndo, onDislike, onLike, onBoost }) => (
     <>
         <div className="h-[90px] shrink-0 flex items-center justify-center gap-5 pt-2 w-full max-w-[360px] mx-auto select-none">
             <button
+                type="button"
                 onClick={onUndo}
+                aria-label="Undo swipe"
                 className="w-12 h-12 flex items-center justify-center rounded-full bg-white shadow-[0_8px_20px_rgba(0,0,0,0.06)] text-yellow-500 active:scale-90 active:bg-yellow-50 transition-all active:shadow-sm"
                 title="Undo (Z)"
             >
                 <Undo size={22} strokeWidth={2.5} />
             </button>
             <button
+                type="button"
                 onClick={onDislike}
+                aria-label="Nope"
                 className="w-[70px] h-[70px] flex items-center justify-center rounded-full border border-red-100 text-red-500 bg-white shadow-[0_10px_25px_rgba(239,68,68,0.15)] transform active:scale-90 active:bg-red-50 transition-all touch-manipulation"
                 title="Nope (←)"
             >
                 <X size={36} strokeWidth={3} />
             </button>
             <button
+                type="button"
                 onClick={onLike}
+                aria-label="Like"
                 className="w-[70px] h-[70px] flex items-center justify-center rounded-full border border-green-100 text-green-500 bg-white shadow-[0_10px_25px_rgba(34,197,94,0.15)] transform active:scale-90 active:bg-green-50 transition-all touch-manipulation"
                 title="Like (→)"
             >
                 <Heart size={36} fill="currentColor" />
             </button>
             <button
+                type="button"
                 onClick={onBoost}
+                aria-label="Boost profile"
                 className="w-12 h-12 flex items-center justify-center rounded-full bg-white shadow-[0_8px_20px_rgba(0,0,0,0.06)] text-purple-500 active:scale-90 active:bg-purple-50 transition-all active:shadow-sm"
                 title="Boost"
             >

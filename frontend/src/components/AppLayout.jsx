@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useId, useCallback } from 'react';
 import { Outlet, NavLink, Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
 import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff, Users, X, CheckCheck, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import api, { getMediaUrl, getWsUrl } from '../api/client';
+import api, { getMediaUrl, getWsUrl, DEFAULT_AVATAR_PLACEHOLDER } from '../api/client';
 
 import MatchPopup from './MatchPopup';
 
@@ -224,9 +224,13 @@ const AppLayout = ({ children }) => {
                     >
                         <div className="flex items-center gap-3 min-w-0">
                             <img
-                                src={getMediaUrl(incomingCall.caller_photo, 'https://via.placeholder.com/150')}
+                                src={getMediaUrl(incomingCall.caller_photo, DEFAULT_AVATAR_PLACEHOLDER)}
                                 className="w-12 h-12 rounded-full object-cover border-2 border-green-400 shrink-0"
                                 alt={incomingCall.caller_name || 'Caller'}
+                                onError={(e) => {
+                                    e.currentTarget.onerror = null;
+                                    e.currentTarget.src = DEFAULT_AVATAR_PLACEHOLDER;
+                                }}
                             />
                             <div className="min-w-0">
                                 <p className="text-[10px] font-black uppercase tracking-widest text-green-400 animate-pulse">Incoming Voice Call</p>
