@@ -26,4 +26,7 @@ class CouponCodeAdmin(admin.ModelAdmin):
     list_filter = ('is_used', 'plan_duration_days')
     search_fields = ('code', 'used_by__email')
 
-admin.site.register(SubscriptionPlan)
+@admin.register(SubscriptionPlan)
+class SubscriptionPlanAdmin(admin.ModelAdmin):
+    list_display = ('name', 'price', 'original_price', 'offer_label', 'duration_days')
+    list_editable = ('price', 'original_price', 'offer_label')

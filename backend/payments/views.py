@@ -22,7 +22,7 @@ def get_valid_coupons():
     return _VALID_COUPONS
 
 class SubscriptionPlanListView(generics.ListAPIView):
-    queryset = SubscriptionPlan.objects.all()
+    queryset = SubscriptionPlan.objects.all().order_by('duration_days', 'id')
     serializer_class = SubscriptionPlanSerializer
     permission_classes = (permissions.IsAuthenticated,)
 

@@ -17,7 +17,9 @@ class Command(BaseCommand):
         SubscriptionPlan.objects.update_or_create(
             name='Gold', 
             defaults={
-                'price': 30, 
+                'price': 30,
+                'original_price': 60,
+                'offer_label': 'Limited Offer',
                 'duration_days': 30, 
                 'description': '60 swipes/day, rewind, no ads'
             }

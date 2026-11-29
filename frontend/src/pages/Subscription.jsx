@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import { toast } from 'react-toastify';
-import { Check, Upload, QrCode as QrIcon, Gift, Sparkles, Download } from 'lucide-react';
+import { Check, Upload, QrCode as QrIcon, Gift, Sparkles, Download, Flame } from 'lucide-react';
 import QRCode from 'react-qr-code';
 
 const Subscription = () => {
@@ -180,9 +180,20 @@ const Subscription = () => {
         </div>
     );
 
+    const getOfferMeta = (plan) => {
+        if (!plan) return { currentPrice: 0, originalPrice: 0, hasOffer: false, offerLabel: 'Limited Offer', discountPercent: 0 };
+        const currentPrice = Math.round(Number(plan.price) || 0);
+        const originalPrice = plan.original_price != null ? Math.round(Number(plan.original_price) || 0) : 0;
+        const hasOffer = originalPrice > currentPrice && currentPrice > 0;
+        const offerLabel = (plan.offer_label || '').trim() || 'Limited Offer';
+        const discountPercent = hasOffer ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100) : 0;
+        return { currentPrice, originalPrice, hasOffer, offerLabel, discountPercent };
+    };
+
     const hasPlatinumPlan = plans.some(p => p.duration_days === 90 || (p.name || '').toLowerCase().includes('platinum'));
     const selectedPlanObj = plans.find(p => p.id === selectedPlan);
-    const upiAmount = selectedPlanObj ? Math.round(Number(selectedPlanObj.price) || 0) : 0;
+    const selectedMeta = getOfferMeta(selectedPlanObj);
+    const upiAmount = selectedMeta.currentPrice;
     const upiQrValue = selectedPlanObj
         ? `upi://pay?pa=BHARATPE.8000846077@fbpe&pn=${encodeURIComponent(`TWINGLE ${selectedPlanObj.name.toUpperCase()} PLAN`)}&am=${upiAmount}&cu=INR`
         : '';
@@ -194,7 +205,7 @@ const Subscription = () => {
                 {status?.is_premium ? (
                     <div className="bg-green-100 p-4 rounded-xl text-green-800 mt-2 border border-green-200">
                         <h3 className="font-bold flex items-center gap-2">
-                            <Sparkles size={18} className="text-green-700" /> Active Subscription
+                            <Sparkles size={18} className="text-green-700" aria-hidden="true" /> Active Subscription
                         </h3>
                         <p className="text-sm mt-1">
                             {status.expiry
@@ -214,34 +225,76 @@ const Subscription = () => {
             </div>
 
             {/* Plans List */}
-            <div className="space-y-4">
+            <fieldset className="space-y-4 border-0 p-0 m-0">
+                <legend className="sr-only">Choose a subscription plan</legend>
                 {plans.map(plan => {
                     const isPlatinum = plan.duration_days === 90 || (plan.name || '').toLowerCase().includes('platinum');
+                    const { currentPrice, originalPrice, hasOffer, offerLabel, discountPercent } = getOfferMeta(plan);
+                    const isSelected = selectedPlan === plan.id;
                     return (
                         <div key={plan.id} className="space-y-4">
-                            <div
-                                onClick={() => setSelectedPlan(plan.id)}
-                                className={`p-5 rounded-3xl border-2 transition-all cursor-pointer ${selectedPlan === plan.id ? 'border-brand-primary bg-brand-primary/5 shadow-md' : 'border-slate-100 bg-white'
+                            <label
+                                className={`block p-5 rounded-3xl border-2 transition-colors cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary has-[:focus-visible]:ring-offset-2 ${isSelected ? 'border-brand-primary bg-brand-primary/5 shadow-md' : 'border-slate-100 bg-white hover:border-slate-200'
                                     }`}
                             >
-                                <div className="flex justify-between items-center mb-4">
-                                    <div>
-                                        <h3 className="font-bold text-lg">{plan.name}</h3>
-                                        <p className="text-sm text-slate-500">{plan.duration_days} Days</p>
+                                <input
+                                    type="radio"
+                                    name="subscription_plan"
+                                    value={plan.id}
+                                    checked={isSelected}
+                                    onChange={() => setSelectedPlan(plan.id)}
+                                    className="sr-only"
+                                />
+                                {hasOffer && (
+                                    <div className="mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white text-[11px] font-black uppercase tracking-wider shadow-sm">
+                                        <Flame size={12} aria-hidden="true" className="shrink-0" />
+                                        <span>{offerLabel}</span>
+                                        {discountPercent > 0 && (
+                                            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-white/25 text-[10px]">
+                                                {discountPercent}% OFF
+                                            </span>
+                                        )}
                                     </div>
-                                    <div className="text-2xl font-black text-brand-primary">₹{Math.round(plan.price)}</div>
+                                )}
+                                <div className="flex justify-between items-start gap-3 mb-4">
+                                    <div className="flex items-start gap-3">
+                                        <span
+                                            aria-hidden="true"
+                                            className={`mt-1 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${isSelected ? 'border-brand-primary bg-brand-primary text-white' : 'border-slate-300 bg-white'}`}
+                                        >
+                                            {isSelected && <Check size={12} strokeWidth={3} />}
+                                        </span>
+                                        <div>
+                                            <h3 className="font-bold text-lg text-slate-900">{plan.name}</h3>
+                                            <p className="text-sm text-slate-500">{plan.duration_days} Days</p>
+                                        </div>
+                                    </div>
+                                    {hasOffer ? (
+                                        <div className="text-right shrink-0">
+                                            <div className="flex items-center justify-end gap-1.5">
+                                                <span className="sr-only">Regular price ₹{originalPrice}, limited offer now </span>
+                                                <del className="text-sm font-bold text-slate-400">₹{originalPrice}</del>
+                                                <span className="text-[10px] font-black uppercase tracking-wide text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                                                    Now
+                                                </span>
+                                            </div>
+                                            <div className="text-3xl font-black text-brand-primary leading-tight">₹{currentPrice}</div>
+                                        </div>
+                                    ) : (
+                                        <div className="text-2xl font-black text-brand-primary shrink-0">₹{currentPrice}</div>
+                                    )}
                                 </div>
                                 <ul className="space-y-2">
                                     {(plan.description || '').split(',').map(f => (
                                         <li key={f} className="text-xs text-slate-600 flex items-center gap-2">
-                                            <div className="w-4 h-4 rounded-full bg-green-100 flex items-center justify-center">
-                                                <Check size={10} className="text-green-600" />
+                                            <div className="w-4 h-4 rounded-full bg-green-100 flex items-center justify-center shrink-0">
+                                                <Check size={10} className="text-green-600" aria-hidden="true" />
                                             </div>
                                             {f.trim()}
                                         </li>
                                     ))}
                                 </ul>
-                            </div>
+                            </label>
 
                             {isPlatinum && renderRedeemSection()}
                         </div>
@@ -249,12 +302,12 @@ const Subscription = () => {
                 })}
 
                 {!hasPlatinumPlan && renderRedeemSection()}
-            </div>
+            </fieldset>
 
             {/* UPI Payment Section */}
             <div className="p-6 bg-slate-900 rounded-3xl text-white space-y-4">
                 <h4 className="font-bold flex items-center gap-2">
-                    <QrIcon size={20} />
+                    <QrIcon size={20} aria-hidden="true" />
                     Payment via UPI
                 </h4>
                 <div className="bg-white p-4 rounded-2xl w-40 mx-auto aspect-square flex items-center justify-center">
@@ -266,9 +319,16 @@ const Subscription = () => {
                         viewBox="0 0 256 256"
                     />
                 </div>
-                <p className="text-center text-[10px] text-slate-400">
-                    Scan QR and pay ₹{upiAmount}
-                </p>
+                <div className="text-center space-y-1">
+                    <p className="text-xs text-slate-300 font-semibold">
+                        Scan QR and pay ₹{upiAmount}
+                    </p>
+                    {selectedMeta.hasOffer && (
+                        <p className="text-[11px] font-bold text-amber-300">
+                            {selectedMeta.offerLabel}: Now ₹{upiAmount} <del className="text-slate-400 font-normal ml-1">₹{selectedMeta.originalPrice}</del>
+                        </p>
+                    )}
+                </div>
                 <div className="flex justify-center">
                     <button
                         type="button"
@@ -276,7 +336,7 @@ const Subscription = () => {
                         disabled={!selectedPlanObj}
                         className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-40"
                     >
-                        <Download size={14} /> Save QR Code
+                        <Download size={14} aria-hidden="true" /> Save QR Code
                     </button>
                 </div>
             </div>
