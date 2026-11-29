@@ -11,20 +11,33 @@ const PublicProfile = () => {
     const navigate = useNavigate();
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [errorMessage, setErrorMessage] = useState('');
     const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
     const [showInstagramModal, setShowInstagramModal] = useState(false);
 
     useEffect(() => {
+        let cancelled = false;
         const fetchUser = async () => {
+            setLoading(true);
+            setUser(null);
+            setErrorMessage('');
+            setCurrentPhotoIndex(0);
             try {
                 const res = await api.get(`/profile/${userId}/`);
-                setUser(res.data);
-                setLoading(false);
+                if (!cancelled) {
+                    setUser(res.data);
+                    setLoading(false);
+                }
             } catch (err) {
-                setLoading(false);
+                if (!cancelled) {
+                    const msg = err.response?.data?.error || err.response?.data?.detail || 'User not found.';
+                    setErrorMessage(msg);
+                    setLoading(false);
+                }
             }
         };
         fetchUser();
+        return () => { cancelled = true; };
     }, [userId]);
 
     const handleSwipe = async (action) => {
@@ -55,10 +68,23 @@ const PublicProfile = () => {
         </div>
     );
 
-    if (!user) return <div className="p-8 text-center text-slate-500">User not found.</div>;
+    if (!user) return (
+        <div className="p-8 text-center text-slate-500 flex flex-col items-center justify-center min-h-[60vh] gap-4">
+            <p className="text-base font-semibold text-slate-700">{errorMessage || 'User not found.'}</p>
+            <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="px-5 py-2.5 rounded-full bg-slate-900 text-white text-xs font-bold hover:opacity-90 active:scale-95 transition-all"
+            >
+                Go Back
+            </button>
+        </div>
+    );
 
-    const photos = user.photos || [];
-    const activePhoto = getMediaUrl(photos[currentPhotoIndex]?.image, 'https://via.placeholder.com/400x600');
+    const photos = Array.isArray(user.photos) ? user.photos : [];
+    const currentPhotoRaw = photos[currentPhotoIndex];
+    const currentPhotoPath = typeof currentPhotoRaw === 'string' ? currentPhotoRaw : currentPhotoRaw?.image;
+    const activePhoto = getMediaUrl(currentPhotoPath, 'https://via.placeholder.com/400x600');
 
     const nextPhoto = () => {
         if (currentPhotoIndex < photos.length - 1) {
@@ -76,7 +102,14 @@ const PublicProfile = () => {
         <div className="min-h-screen bg-slate-50 pb-20 relative overflow-x-hidden flex justify-center">
             <div className="w-full max-w-xl min-h-screen bg-white md:shadow-xl relative md:border-x md:border-slate-200/60 flex flex-col">
                 {/* Back Button */}
-                <button onClick={() => navigate(-1)} className="absolute top-6 left-4 z-50 w-10 h-10 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center text-white active:scale-95 transition-transform"><ChevronLeft size={24} strokeWidth={3} /></button>
+                <button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    aria-label="Go back"
+                    className="absolute top-6 left-4 z-50 w-10 h-10 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center text-white active:scale-95 transition-transform"
+                >
+                    <ChevronLeft size={24} strokeWidth={3} aria-hidden="true" />
+                </button>
 
                 {/* Photo Carousel */}
                 <div className="relative h-[65vh] w-full bg-slate-900 overflow-hidden">
@@ -89,15 +122,34 @@ const PublicProfile = () => {
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.4 }}
                         className="w-full h-full object-cover"
-                        alt={user.first_name}
+                        alt={user.first_name || 'User'}
+                        onError={(e) => { e.target.src = 'https://via.placeholder.com/400x600?text=No+Image'; }}
                     />
                 </AnimatePresence>
 
-                {/* Photo Navigation Overlay */}
-                <div className="absolute inset-0 flex">
-                    <div className="w-1/2 h-full cursor-pointer" onClick={prevPhoto}></div>
-                    <div className="w-1/2 h-full cursor-pointer" onClick={nextPhoto}></div>
-                </div>
+                {/* Photo Navigation Controls */}
+                {photos.length > 1 && (
+                    <div className="absolute inset-0 flex justify-between items-center pointer-events-none px-3 z-10">
+                        <button
+                            type="button"
+                            onClick={prevPhoto}
+                            disabled={currentPhotoIndex === 0}
+                            aria-label="Previous photo"
+                            className="pointer-events-auto w-9 h-9 rounded-full bg-black/35 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/55 disabled:opacity-30 transition-all"
+                        >
+                            <ChevronLeft size={20} aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={nextPhoto}
+                            disabled={currentPhotoIndex >= photos.length - 1}
+                            aria-label="Next photo"
+                            className="pointer-events-auto w-9 h-9 rounded-full bg-black/35 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/55 disabled:opacity-30 transition-all"
+                        >
+                            <ChevronRight size={20} aria-hidden="true" />
+                        </button>
+                    </div>
+                )}
 
                 {/* Gradient Overlay */}
                 <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60 pointer-events-none" />
@@ -121,12 +173,12 @@ const PublicProfile = () => {
                 <div className="flex justify-between items-start mb-6">
                     <div>
                         <h1 className="text-3xl font-black text-slate-900 flex items-center gap-2 tracking-tight">
-                            {user.first_name} <span className="text-2xl font-medium text-slate-500">{user.age}</span>
-                            {user.is_verified && <div className="bg-blue-500 text-white rounded-full p-1"><Check size={16} strokeWidth={4} /></div>}
+                            {user.first_name || 'Member'}{user.age ? <span className="text-2xl font-medium text-slate-500">{user.age}</span> : null}
+                            {user.is_verified && <div className="bg-blue-500 text-white rounded-full p-1"><Check size={16} strokeWidth={4} aria-hidden="true" /></div>}
                         </h1>
                         <div className="flex items-center gap-1.5 text-slate-500 mt-1 font-medium">
-                            <MapPin size={16} className="text-rose-500" />
-                            <span className="capitalize">{user.district}</span>
+                            <MapPin size={16} className="text-rose-500" aria-hidden="true" />
+                            <span className="capitalize">{user.district || 'Kerala'}</span>
                         </div>
                     </div>
                 </div>
@@ -135,25 +187,27 @@ const PublicProfile = () => {
                 <div className="flex items-center gap-4 mb-8 justify-center mt-2">
                     {user.is_matched ? (
                         <button
+                            type="button"
                             onClick={() => navigate(`/chat/${userId}`)}
                             className="flex-1 bg-gradient-to-r from-rose-500 to-pink-600 text-white py-3.5 rounded-2xl font-black shadow-lg shadow-rose-200 hover:shadow-rose-300 transition-all active:scale-95 flex items-center justify-center gap-2"
                         >
-                            <MessageCircle size={20} /> MESSAGE NOW
+                            <MessageCircle size={20} aria-hidden="true" /> MESSAGE NOW
                         </button>
                     ) : user.has_liked ? (
                         <button
+                            type="button"
                             disabled
                             className="flex-1 bg-slate-100 text-slate-400 py-3.5 rounded-2xl font-black shadow-inner cursor-not-allowed flex items-center justify-center gap-2"
                         >
-                            LIKE SENT <Check size={18} strokeWidth={3} />
+                            LIKE SENT <Check size={18} strokeWidth={3} aria-hidden="true" />
                         </button>
                     ) : (
                         <div className="flex gap-4 w-full">
-                            <button onClick={() => handleSwipe('dislike')} className="flex-1 bg-slate-100 text-slate-500 py-3.5 rounded-2xl font-black hover:bg-slate-200 active:scale-95 transition-all flex justify-center items-center">
-                                <X size={24} strokeWidth={3} />
+                            <button type="button" aria-label="Pass" onClick={() => handleSwipe('dislike')} className="flex-1 bg-slate-100 text-slate-500 py-3.5 rounded-2xl font-black hover:bg-slate-200 active:scale-95 transition-all flex justify-center items-center">
+                                <X size={24} strokeWidth={3} aria-hidden="true" />
                             </button>
-                            <button onClick={() => handleSwipe('like')} className="flex-[2] bg-gradient-to-r from-green-400 to-emerald-500 text-white py-3.5 rounded-2xl font-black shadow-lg shadow-emerald-200 hover:shadow-emerald-300 active:scale-95 transition-all flex justify-center items-center gap-2">
-                                <Heart size={20} fill="white" /> LIKE BACK
+                            <button type="button" onClick={() => handleSwipe('like')} className="flex-[2] bg-gradient-to-r from-green-400 to-emerald-500 text-white py-3.5 rounded-2xl font-black shadow-lg shadow-emerald-200 hover:shadow-emerald-300 active:scale-95 transition-all flex justify-center items-center gap-2">
+                                <Heart size={20} fill="white" aria-hidden="true" /> {user.they_liked_me ? 'LIKE BACK' : 'LIKE'}
                             </button>
                         </div>
                     )}
@@ -213,14 +267,33 @@ const PublicProfile = () => {
                     <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                         <h3 className="text-[10px] font-bold text-slate-400 uppercase mb-2 tracking-wider">Looking For</h3>
                         <div className="flex flex-wrap gap-1.5">
-                            {user.relationship_intents?.map(i => (
-                                <span key={i} className="text-[10px] font-bold bg-white text-rose-500 border border-rose-100 px-2.5 py-1 rounded-full shadow-sm">
-                                    {i}
+                            {user.relationship_intents?.length > 0 ? user.relationship_intents.map(i => (
+                                <span key={i} className="text-[10px] font-bold bg-white text-rose-500 border border-rose-100 px-2.5 py-1 rounded-full shadow-sm capitalize">
+                                    {String(i).replace(/_/g, ' ')}
+                                </span>
+                            )) : (
+                                <span className="text-xs font-semibold text-slate-500">N/A</span>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Interests */}
+                {user.interests?.length > 0 && (
+                    <div className="mb-8">
+                        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Interests</h3>
+                        <div className="flex flex-wrap gap-2">
+                            {user.interests.map((interest) => (
+                                <span
+                                    key={interest.id || interest.name}
+                                    className="px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-600 border border-rose-100 text-xs font-bold"
+                                >
+                                    {interest.name}
                                 </span>
                             ))}
                         </div>
                     </div>
-                </div>
+                )}
             </div>
             </div>
 

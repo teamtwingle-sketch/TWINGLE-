@@ -68,40 +68,12 @@ class ProfileSerializer(serializers.ModelSerializer):
             instance.interests.set(interest_ids)
         return instance
 
-class PublicProfileSerializer(ProfileSerializer):
-    is_matched = serializers.SerializerMethodField()
-    has_liked = serializers.SerializerMethodField()
-
-    class Meta(ProfileSerializer.Meta):
-        fields = ProfileSerializer.Meta.fields + ('is_matched', 'has_liked')
-
-    def get_is_matched(self, obj):
-        request = self.context.get('request')
-        if not request: return False
-        
-        # Avoid circular import if possible, or import inside method
-        from matches.models import Match
-        return Match.objects.filter(users=request.user).filter(users=obj.user).exists()
-
-    def get_has_liked(self, obj):
-        request = self.context.get('request')
-        if not request: return False
-        
-        from matches.models import Swipe
-        return Swipe.objects.filter(swiper=request.user, target=obj.user, action='like').exists()
-
-class BasicProfileSerializer(serializers.ModelSerializer):
+class _PublicProfileFieldsMixin(serializers.Serializer):
     user_id = serializers.IntegerField(source='user.id', read_only=True)
-    user_email = serializers.EmailField(source='user.email', read_only=True)
     photos = serializers.SerializerMethodField()
     is_matched = serializers.SerializerMethodField()
     has_liked = serializers.SerializerMethodField()
-    
-    class Meta:
-        model = Profile
-        fields = (
-            'id', 'first_name', 'age', 'gender', 'district', 'bio', 'instagram_handle', 'photos', 'is_verified', 'is_matched', 'has_liked'
-        )
+    they_liked_me = serializers.SerializerMethodField()
 
     def get_photos(self, obj):
         qs = obj.user.photos.order_by('-is_primary', 'id')
@@ -109,12 +81,43 @@ class BasicProfileSerializer(serializers.ModelSerializer):
 
     def get_is_matched(self, obj):
         request = self.context.get('request')
-        if not request: return False
+        if not request:
+            return False
         from matches.models import Match
         return Match.objects.filter(users=request.user).filter(users=obj.user).exists()
 
     def get_has_liked(self, obj):
         request = self.context.get('request')
-        if not request: return False
+        if not request:
+            return False
         from matches.models import Swipe
         return Swipe.objects.filter(swiper=request.user, target=obj.user, action='like').exists()
+
+    def get_they_liked_me(self, obj):
+        request = self.context.get('request')
+        if not request:
+            return False
+        from matches.models import Swipe
+        return Swipe.objects.filter(swiper=obj.user, target=request.user, action='like').exists()
+
+
+class PublicProfileSerializer(_PublicProfileFieldsMixin, serializers.ModelSerializer):
+    interests = InterestSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Profile
+        fields = (
+            'id', 'user_id', 'first_name', 'age', 'gender', 'interested_in',
+            'district', 'height_cm', 'relationship_intents', 'bio', 'instagram_handle',
+            'interests', 'photos', 'is_verified', 'is_matched', 'has_liked', 'they_liked_me',
+        )
+
+
+class BasicProfileSerializer(_PublicProfileFieldsMixin, serializers.ModelSerializer):
+    class Meta:
+        model = Profile
+        fields = (
+            'id', 'user_id', 'first_name', 'age', 'gender', 'district',
+            'bio', 'instagram_handle', 'photos', 'is_verified',
+            'is_matched', 'has_liked', 'they_liked_me',
+        )

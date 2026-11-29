@@ -157,7 +157,7 @@ const Matches = () => {
 
                                         <div className="absolute bottom-4 left-4 right-4">
                                             <p className="font-[800] text-white text-[16px] drop-shadow-md">
-                                                {isPremium ? `${user.name}, ${user.age || '?'}` : "Someone LIKED you!"}
+                                                {isPremium ? `${user.name}${user.age ? `, ${user.age}` : ''}` : "Someone LIKED you!"}
                                             </p>
                                         </div>
                                     </div>
@@ -185,7 +185,9 @@ const Matches = () => {
                                             <span className="px-4 py-1.5 bg-white/20 backdrop-blur-md rounded-full text-white text-[11px] font-black tracking-wider border border-white/40 shadow-xl uppercase">Pending</span>
                                         </div>
                                         <div className="absolute bottom-4 left-4 right-4">
-                                            <p className="font-[800] text-white text-[16px] drop-shadow-md">{user.name}, {user.age || '?'}</p>
+                                            <p className="font-[800] text-white text-[16px] drop-shadow-md">
+                                                {user.name}{user.age ? `, ${user.age}` : ''}
+                                            </p>
                                         </div>
                                     </div>
                                 ))}

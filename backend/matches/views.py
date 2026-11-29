@@ -294,7 +294,7 @@ class SentLikesView(generics.ListAPIView):
         # We fetch the actual User objects now
         final_ids = set(liked_user_ids) - matched_user_ids - blocked_ids - blocked_by_ids
         
-        target_users = User.objects.filter(id__in=final_ids).select_related('profile').prefetch_related('photos')
+        target_users = User.objects.filter(id__in=final_ids, status='active').select_related('profile').prefetch_related('photos')
         
         results = []
         for target in target_users:
@@ -331,7 +331,7 @@ class ReceivedLikesView(generics.ListAPIView):
         
         final_ids = set(liker_ids) - matched_user_ids - blocked_ids - blocked_by_ids
         
-        likers = User.objects.filter(id__in=final_ids).select_related('profile').prefetch_related('photos')
+        likers = User.objects.filter(id__in=final_ids, status='active').select_related('profile').prefetch_related('photos')
         
         results = []
         for target in likers:
