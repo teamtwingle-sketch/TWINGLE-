@@ -212,6 +212,39 @@ body {
   }
 }
 
+@keyframes offerPricePulse {
+  0%, 100% {
+    opacity: 0.94;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes offerNowFloat {
+  0%, 100% {
+    opacity: 0.92;
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-1.5px) scale(1.05);
+  }
+}
+
+@keyframes offerPriceGlow {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.08);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .fire-burn-active .fire-aura {
     animation: fireAuraPulse 1.5s ease-in-out infinite;
@@ -229,6 +262,19 @@ body {
 
   .fire-burn-active .fire-spark {
     animation: fireSparkRise 1.7s ease-out infinite;
+  }
+
+  .offer-price-animate {
+    transform-origin: right center;
+    animation: offerPricePulse 2s ease-in-out infinite;
+  }
+
+  .offer-now-animate {
+    animation: offerNowFloat 2s ease-in-out infinite;
+  }
+
+  .offer-price-glow {
+    animation: offerPriceGlow 2s ease-in-out infinite;
   }
 }
 
