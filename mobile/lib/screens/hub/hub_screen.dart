@@ -21,6 +21,7 @@ class _HubScreenState extends State<HubScreen> {
   bool isLoading = true;
   bool isPremium = false;
   bool limitReached = false;
+  bool limitBannerDismissed = false;
   String genderFilter = 'all';
 
   @override
@@ -112,11 +113,17 @@ class _HubScreenState extends State<HubScreen> {
         'action': action,
       });
       if (res.data is Map && res.data['limit_reached'] == true && mounted) {
-        setState(() => limitReached = true);
+        setState(() {
+          limitReached = true;
+          limitBannerDismissed = false;
+        });
       }
     } on DioException catch (e) {
       if (e.response?.statusCode == 403 && mounted) {
-        setState(() => limitReached = true);
+        setState(() {
+          limitReached = true;
+          limitBannerDismissed = false;
+        });
         return false;
       }
     } catch (_) {}
@@ -192,17 +199,71 @@ class _HubScreenState extends State<HubScreen> {
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
-          : limitReached
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Out of Swipes! You have reached your daily limit of 6 free swipes.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
+          : limitReached && !limitBannerDismissed
+              ? Center(
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(height: 16),
+                            const Icon(Icons.favorite, size: 56, color: Colors.pink),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Out of Swipes!',
+                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'You have reached your daily limit of 6 free swipes.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 15, color: Colors.black54),
+                            ),
+                            const SizedBox(height: 20),
+                            OutlinedButton(
+                              onPressed: () => setState(() => limitBannerDismissed = true),
+                              child: const Text('Close'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: 'Close',
+                          onPressed: () => setState(() => limitBannerDismissed = true),
+                        ),
+                      ),
+                    ],
                   ),
                 )
+              : limitReached
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.pause_circle_outline, size: 56, color: Colors.grey),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Daily swipe limit reached (6/6).',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: () => setState(() => limitBannerDismissed = false),
+                              child: const Text('View Upgrade Info'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
               : users.isEmpty
                   ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,

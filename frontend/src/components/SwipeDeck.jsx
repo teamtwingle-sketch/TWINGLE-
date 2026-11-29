@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
 import { Heart, X, Undo, Zap, MapPin, Check, Instagram } from 'lucide-react';
 import { getMediaUrl } from '../api/client';
@@ -160,19 +160,138 @@ export const ProfileDetailsModal = ({ user, onClose }) => (
     </motion.div>
 );
 
-export const OutOfSwipesView = ({ onUpgrade }) => (
-    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50 h-full w-full absolute inset-0 z-50">
-        <div className="bg-gradient-to-br from-rose-500 to-pink-500 w-24 h-24 rounded-full flex items-center justify-center mb-6 shadow-xl shadow-rose-200 animate-pulse">
-            <Heart size={48} fill="white" className="text-transparent" />
-        </div>
-        <h2 className="text-3xl font-black text-slate-800 mb-3 tracking-tight">Out of Swipes!</h2>
-        <p className="text-slate-500 mb-8 max-w-sm px-4">You've hit your daily limit of 6 free swipes. Discover more matches and keep the connections going by grabbing a Premium tier.</p>
-        <button
-            onClick={onUpgrade}
-            className="bg-slate-900 border border-slate-800 text-white font-black px-10 py-4 rounded-full shadow-[0_10px_30px_rgba(0,0,0,0.15)] active:scale-95 transition-all text-sm w-full max-w-[280px] flex items-center justify-center gap-2"
+export const OutOfSwipesView = ({ isOpen = true, onUpgrade, onClose }) => {
+    const dialogRef = useRef(null);
+    const titleId = useId();
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+
+        if (isOpen) {
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+        } else if (dialog.open) {
+            dialog.close();
+        }
+    }, [isOpen]);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
+
+        const isOutside = (e) => {
+            const rect = dialog.getBoundingClientRect();
+            return (
+                e.clientX < rect.left ||
+                e.clientX > rect.right ||
+                e.clientY < rect.top ||
+                e.clientY > rect.bottom
+            );
+        };
+
+        let pressedOutside = false;
+        const onPointerDown = (e) => {
+            pressedOutside = isOutside(e);
+        };
+        const onPointerUp = (e) => {
+            if (pressedOutside && isOutside(e) && dialog.open) {
+                dialog.close();
+            }
+            pressedOutside = false;
+        };
+
+        dialog.addEventListener('pointerdown', onPointerDown);
+        dialog.addEventListener('pointerup', onPointerUp);
+        return () => {
+            dialog.removeEventListener('pointerdown', onPointerDown);
+            dialog.removeEventListener('pointerup', onPointerUp);
+        };
+    }, []);
+
+    const handleClose = () => {
+        if (dialogRef.current?.open) {
+            dialogRef.current.close();
+        } else {
+            onClose?.();
+        }
+    };
+
+    return (
+        <dialog
+            ref={dialogRef}
+            aria-labelledby={titleId}
+            closedby="any"
+            onClose={() => onClose?.()}
+            className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 text-slate-900 shadow-2xl border border-slate-100 backdrop:bg-slate-900/55 backdrop:backdrop-blur-xs"
         >
-            <Zap size={18} className="text-yellow-400" fill="currentColor" /> UNLOCK PREMIUM
-        </button>
+            <div className="relative flex flex-col items-center p-7 pt-10 text-center">
+                <button
+                    type="button"
+                    onClick={handleClose}
+                    aria-label="Close Out of Swipes dialog"
+                    title="Close"
+                    className="absolute top-3.5 right-3.5 min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800 active:scale-95 transition-all"
+                >
+                    <X size={18} aria-hidden="true" />
+                </button>
+
+                <div className="bg-gradient-to-br from-rose-500 to-pink-500 w-20 h-20 rounded-full flex items-center justify-center mb-5 shadow-xl shadow-rose-200">
+                    <Heart size={40} fill="white" className="text-transparent" aria-hidden="true" />
+                </div>
+                <h1 id={titleId} className="text-2xl font-black text-slate-800 mb-2.5 tracking-tight">
+                    Out of Swipes!
+                </h1>
+                <p className="text-sm text-slate-500 mb-6 leading-relaxed">
+                    You've hit your daily limit of 6 free swipes. Discover more matches and keep the connections going by grabbing a Premium tier.
+                </p>
+
+                <div className="w-full space-y-2.5">
+                    <button
+                        type="button"
+                        onClick={onUpgrade}
+                        className="bg-slate-900 border border-slate-800 text-white font-black px-8 py-3.5 rounded-full shadow-[0_10px_30px_rgba(0,0,0,0.15)] active:scale-95 transition-all text-sm w-full flex items-center justify-center gap-2"
+                    >
+                        <Zap size={18} className="text-yellow-400" fill="currentColor" aria-hidden="true" /> UNLOCK PREMIUM
+                    </button>
+                    <button
+                        type="button"
+                        autoFocus
+                        onClick={handleClose}
+                        className="w-full py-3 rounded-full bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200 active:scale-95 transition-all"
+                    >
+                        Close
+                    </button>
+                </div>
+            </div>
+        </dialog>
+    );
+};
+
+export const LimitReachedNotice = ({ onUpgrade, onMatches }) => (
+    <div className="text-center p-8 glass rounded-3xl max-w-sm">
+        <div className="text-brand-primary text-5xl mb-3">💖</div>
+        <h2 className="text-xl font-black text-slate-900">Daily Swipe Limit Reached</h2>
+        <p className="text-slate-500 mt-2 text-sm">
+            You have used all 6 free swipes today. Check your matches or upgrade for more swipes.
+        </p>
+        <div className="mt-5 flex flex-col gap-2.5">
+            <button
+                type="button"
+                onClick={onUpgrade}
+                className="px-5 py-2.5 bg-slate-900 text-white text-xs font-black rounded-full hover:opacity-95"
+            >
+                Unlock Premium
+            </button>
+            <button
+                type="button"
+                onClick={onMatches}
+                className="px-5 py-2.5 bg-white text-slate-700 text-xs font-bold rounded-full border border-slate-200 hover:bg-slate-50"
+            >
+                View Matches
+            </button>
+        </div>
     </div>
 );
 

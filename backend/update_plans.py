@@ -16,7 +16,7 @@ p1.save()
 
 # Platinum
 p2, _ = SubscriptionPlan.objects.get_or_create(name='Platinum')
-p2.price = 200.00
+p2.price = 299.00
 p2.description = "Unlimited Swipes, Travel Mode, Ad-free experience"
 p2.duration_days = 90
 p2.save()

@@ -288,7 +288,7 @@ const AppLayout = ({ children }) => {
             )}
 
             {/* Main Content Area */}
-            <main className={`flex-1 overflow-y-auto flex flex-col bg-[#eaeff5] ${!isFullScreenPage ? 'pb-0' : ''}`}>
+            <main className={`relative flex-1 overflow-y-auto flex flex-col bg-[#eaeff5] ${!isFullScreenPage ? 'pb-0' : ''}`}>
                 {children
                     ? React.Children.map(children, child =>
                         React.isValidElement(child)

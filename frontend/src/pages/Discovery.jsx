@@ -7,6 +7,7 @@ import {
     SwipeCard,
     ProfileDetailsModal,
     OutOfSwipesView,
+    LimitReachedNotice,
     SwipeControls
 } from '../components/SwipeDeck';
 
@@ -20,6 +21,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const [profileCompleted, setProfileCompleted] = useState(true);
     const [selectedUser, setSelectedUser] = useState(null);
     const [limitReached, setLimitReached] = useState(false);
+    const [limitModalDismissed, setLimitModalDismissed] = useState(false);
     const swipingLockRef = useRef(false);
     const redirectTimerRef = useRef(null);
 
@@ -67,13 +69,18 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     };
 
     const handleSwipe = async (targetId, action) => {
-        if (limitReached || swipingLockRef.current) return;
+        if (limitReached) {
+            setLimitModalDismissed(false);
+            return;
+        }
+        if (swipingLockRef.current) return;
         swipingLockRef.current = true;
         try {
             const res = await api.post('/swipe/', { target_id: targetId, action });
 
             if (res.data.limit_reached) {
                 setLimitReached(true);
+                setLimitModalDismissed(false);
             }
 
             if (res.data.is_match) {
@@ -88,6 +95,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
         } catch (err) {
             if (err.response?.status === 403) {
                 setLimitReached(true);
+                setLimitModalDismissed(false);
                 setUsers([]);
             } else {
                 toast.error(err.response?.data?.error || "Swipe failed");
@@ -104,6 +112,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
             await api.post('/swipe/undo/');
             toast.success("Undone!");
             setLimitReached(false);
+            setLimitModalDismissed(false);
             await fetchDiscovery();
             setCurrentIndex(0);
         } catch (err) {
@@ -112,7 +121,10 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     };
 
     const handleButtonSwipe = (action) => {
-        if (limitReached) return;
+        if (limitReached) {
+            setLimitModalDismissed(false);
+            return;
+        }
         if (navigator.vibrate) navigator.vibrate([30, 50]);
         if (users.length <= currentIndex) return;
         const target = users[currentIndex];
@@ -122,6 +134,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (limitReached && !limitModalDismissed) return;
             if (selectedUser) {
                 if (e.key === 'Escape') setSelectedUser(null);
                 return;
@@ -136,14 +149,10 @@ const Discovery = ({ onMatch: propOnMatch }) => {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [currentIndex, users, selectedUser, limitReached]);
+    }, [currentIndex, users, selectedUser, limitReached, limitModalDismissed]);
 
     if (loading) return <div className="flex-1 flex items-center justify-center font-bold text-slate-400">Finding matches...</div>;
     if (!profileCompleted) return <div className="flex-1 flex items-center justify-center font-bold text-slate-400">Redirecting to profile setup...</div>;
-
-    if (limitReached) {
-        return <OutOfSwipesView onUpgrade={() => navigate('/subscription')} />;
-    }
 
     const currentBatch = users.slice(currentIndex, currentIndex + 2).reverse();
 
@@ -152,7 +161,12 @@ const Discovery = ({ onMatch: propOnMatch }) => {
             <h1 className="sr-only">Twingle - The No. 1 Mallu Dating App for Malayalis | Best Malayalam Dating Site</h1>
 
             <div className="flex-1 relative w-full flex items-center justify-center my-4">
-                {users.length > currentIndex ? (
+                {limitReached ? (
+                    <LimitReachedNotice
+                        onUpgrade={() => navigate('/subscription')}
+                        onMatches={() => navigate('/matches')}
+                    />
+                ) : users.length > currentIndex ? (
                     <AnimatePresence>
                         {currentBatch.map((user) => (
                             <SwipeCard
@@ -186,6 +200,12 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                     if (navigator.vibrate) navigator.vibrate(40);
                     toast.info("Priority Likes & Profile Boost are unlocked on Platinum!");
                 }}
+            />
+
+            <OutOfSwipesView
+                isOpen={limitReached && !limitModalDismissed}
+                onClose={() => setLimitModalDismissed(true)}
+                onUpgrade={() => navigate('/subscription')}
             />
 
             <AnimatePresence>

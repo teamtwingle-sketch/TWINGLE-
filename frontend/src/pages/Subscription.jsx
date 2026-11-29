@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import { toast } from 'react-toastify';
-import { Check, Upload, QrCode as QrIcon, Gift, Sparkles, Download, Flame } from 'lucide-react';
+import { Check, Upload, QrCode as QrIcon, Gift, Sparkles, Download, Pause, Play } from 'lucide-react';
 import QRCode from 'react-qr-code';
 
 const Subscription = () => {
@@ -15,6 +15,7 @@ const Subscription = () => {
     const [couponCode, setCouponCode] = useState('');
     const [applyingCoupon, setApplyingCoupon] = useState(false);
     const [couponSuccess, setCouponSuccess] = useState(null);
+    const [flamePaused, setFlamePaused] = useState(false);
 
     useEffect(() => {
         fetchPlans();
@@ -233,68 +234,104 @@ const Subscription = () => {
                     const isSelected = selectedPlan === plan.id;
                     return (
                         <div key={plan.id} className="space-y-4">
-                            <label
-                                className={`block p-5 rounded-3xl border-2 transition-colors cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary has-[:focus-visible]:ring-offset-2 ${isSelected ? 'border-brand-primary bg-brand-primary/5 shadow-md' : 'border-slate-100 bg-white hover:border-slate-200'
+                            <div
+                                className={`p-5 rounded-3xl border-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary has-[:focus-visible]:ring-offset-2 ${isSelected ? 'border-brand-primary bg-brand-primary/5 shadow-md' : 'border-slate-100 bg-white hover:border-slate-200'
                                     }`}
                             >
-                                <input
-                                    type="radio"
-                                    name="subscription_plan"
-                                    value={plan.id}
-                                    checked={isSelected}
-                                    onChange={() => setSelectedPlan(plan.id)}
-                                    className="sr-only"
-                                />
                                 {hasOffer && (
-                                    <div className="mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white text-[11px] font-black uppercase tracking-wider shadow-sm">
-                                        <Flame size={12} aria-hidden="true" className="shrink-0" />
-                                        <span>{offerLabel}</span>
-                                        {discountPercent > 0 && (
-                                            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-white/25 text-[10px]">
-                                                {discountPercent}% OFF
+                                    <div className="mb-3 flex items-center justify-between gap-2">
+                                        <label
+                                            htmlFor={`plan-radio-${plan.id}`}
+                                            className="cursor-pointer inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white text-[11px] font-black uppercase tracking-wider shadow-sm"
+                                        >
+                                            <span
+                                                className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${!flamePaused ? 'fire-burn-active' : ''}`}
+                                                aria-hidden="true"
+                                            >
+                                                <span className="fire-aura absolute inset-0 rounded-full bg-yellow-300/60 blur-[3px]" />
+                                                <span className="fire-spark absolute -top-0.5 right-0 w-1 h-1 rounded-full bg-yellow-100" />
+                                                <svg viewBox="0 0 24 24" className="relative w-4 h-4 overflow-visible" aria-hidden="true">
+                                                    <path
+                                                        className="fire-outer"
+                                                        fill="#ffedd5"
+                                                        d="M12.3 2.2c.4 3.1-1.9 4.7-2.6 6.7-.5 1.4.1 2.7 1.1 3.3-.4-1.3.4-2.8 1.9-3.9 2.4 2.1 4.8 4.8 4.8 8.2a5.5 5.5 0 1 1-11 0c0-3.8 2.6-6.9 5.8-14.3z"
+                                                    />
+                                                    <path
+                                                        className="fire-core"
+                                                        fill="#fde047"
+                                                        d="M12.2 10.6c1.5 1.4 2.5 3.1 2.5 5a2.7 2.7 0 1 1-5.4 0c0-1.6 1-3.1 2.9-5z"
+                                                    />
+                                                </svg>
                                             </span>
-                                        )}
+                                            <span>{offerLabel}</span>
+                                            {discountPercent > 0 && (
+                                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-white/25 text-[10px]">
+                                                    {discountPercent}% OFF
+                                                </span>
+                                            )}
+                                        </label>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setFlamePaused(p => !p)}
+                                            aria-label={flamePaused ? 'Play limited offer animation' : 'Pause limited offer animation'}
+                                            title={flamePaused ? 'Play animation' : 'Pause animation'}
+                                            className="min-w-[26px] min-h-[26px] inline-flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                        >
+                                            {flamePaused ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
+                                        </button>
                                     </div>
                                 )}
-                                <div className="flex justify-between items-start gap-3 mb-4">
-                                    <div className="flex items-start gap-3">
-                                        <span
-                                            aria-hidden="true"
-                                            className={`mt-1 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${isSelected ? 'border-brand-primary bg-brand-primary text-white' : 'border-slate-300 bg-white'}`}
-                                        >
-                                            {isSelected && <Check size={12} strokeWidth={3} />}
-                                        </span>
-                                        <div>
-                                            <h3 className="font-bold text-lg text-slate-900">{plan.name}</h3>
-                                            <p className="text-sm text-slate-500">{plan.duration_days} Days</p>
+                                <label htmlFor={`plan-radio-${plan.id}`} className="block cursor-pointer">
+                                    <input
+                                        id={`plan-radio-${plan.id}`}
+                                        type="radio"
+                                        name="subscription_plan"
+                                        value={plan.id}
+                                        checked={isSelected}
+                                        onChange={() => setSelectedPlan(plan.id)}
+                                        className="sr-only"
+                                    />
+                                    <div className="flex justify-between items-start gap-3 mb-4">
+                                        <div className="flex items-start gap-3">
+                                            <span
+                                                aria-hidden="true"
+                                                className={`mt-1 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${isSelected ? 'border-brand-primary bg-brand-primary text-white' : 'border-slate-300 bg-white'}`}
+                                            >
+                                                {isSelected && <Check size={12} strokeWidth={3} />}
+                                            </span>
+                                            <div>
+                                                <h3 className="font-bold text-lg text-slate-900">{plan.name}</h3>
+                                                <p className="text-sm text-slate-500">{plan.duration_days} Days</p>
+                                            </div>
                                         </div>
+                                        {hasOffer ? (
+                                            <div className="text-right shrink-0">
+                                                <div className="flex items-center justify-end gap-1.5">
+                                                    <span className="sr-only">Regular price ₹{originalPrice}, limited offer now </span>
+                                                    <del className="text-sm font-bold text-slate-400">₹{originalPrice}</del>
+                                                    <span className="text-[10px] font-black uppercase tracking-wide text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                                                        Now
+                                                    </span>
+                                                </div>
+                                                <div className="text-3xl font-black text-brand-primary leading-tight">₹{currentPrice}</div>
+                                            </div>
+                                        ) : (
+                                            <div className="text-2xl font-black text-brand-primary shrink-0">₹{currentPrice}</div>
+                                        )}
                                     </div>
-                                    {hasOffer ? (
-                                        <div className="text-right shrink-0">
-                                            <div className="flex items-center justify-end gap-1.5">
-                                                <span className="sr-only">Regular price ₹{originalPrice}, limited offer now </span>
-                                                <del className="text-sm font-bold text-slate-400">₹{originalPrice}</del>
-                                                <span className="text-[10px] font-black uppercase tracking-wide text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                                                    Now
-                                                </span>
-                                            </div>
-                                            <div className="text-3xl font-black text-brand-primary leading-tight">₹{currentPrice}</div>
-                                        </div>
-                                    ) : (
-                                        <div className="text-2xl font-black text-brand-primary shrink-0">₹{currentPrice}</div>
-                                    )}
-                                </div>
-                                <ul className="space-y-2">
-                                    {(plan.description || '').split(',').map(f => (
-                                        <li key={f} className="text-xs text-slate-600 flex items-center gap-2">
-                                            <div className="w-4 h-4 rounded-full bg-green-100 flex items-center justify-center shrink-0">
-                                                <Check size={10} className="text-green-600" aria-hidden="true" />
-                                            </div>
-                                            {f.trim()}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </label>
+                                    <ul className="space-y-2">
+                                        {(plan.description || '').split(',').map(f => (
+                                            <li key={f} className="text-xs text-slate-600 flex items-center gap-2">
+                                                <div className="w-4 h-4 rounded-full bg-green-100 flex items-center justify-center shrink-0">
+                                                    <Check size={10} className="text-green-600" aria-hidden="true" />
+                                                </div>
+                                                {f.trim()}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </label>
+                            </div>
 
                             {isPlatinum && renderRedeemSection()}
                         </div>

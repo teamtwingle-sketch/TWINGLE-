@@ -8,6 +8,7 @@ import {
     SwipeCard,
     ProfileDetailsModal,
     OutOfSwipesView,
+    LimitReachedNotice,
     SwipeControls
 } from '../components/SwipeDeck';
 
@@ -29,6 +30,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
     const [loading, setLoading] = useState(true);
     const [selectedUser, setSelectedUser] = useState(null);
     const [limitReached, setLimitReached] = useState(false);
+    const [limitModalDismissed, setLimitModalDismissed] = useState(false);
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [requestedFilterLabel, setRequestedFilterLabel] = useState('Gender');
 
@@ -89,13 +91,18 @@ const Explore = ({ onMatch: propOnMatch }) => {
     };
 
     const handleSwipe = async (targetId, action) => {
-        if (limitReached || swipingLockRef.current) return;
+        if (limitReached) {
+            setLimitModalDismissed(false);
+            return;
+        }
+        if (swipingLockRef.current) return;
         swipingLockRef.current = true;
         try {
             const res = await api.post('/swipe/', { target_id: targetId, action });
 
             if (res.data.limit_reached) {
                 setLimitReached(true);
+                setLimitModalDismissed(false);
             }
 
             if (res.data.is_match) {
@@ -110,6 +117,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
         } catch (err) {
             if (err.response?.status === 403) {
                 setLimitReached(true);
+                setLimitModalDismissed(false);
                 setUsers([]);
             } else {
                 toast.error(err.response?.data?.error || "Swipe failed");
@@ -126,6 +134,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
             await api.post('/swipe/undo/');
             toast.success("Undone!");
             setLimitReached(false);
+            setLimitModalDismissed(false);
             await fetchExplore(genderFilter);
         } catch (err) {
             toast.error(err.response?.data?.error || "Cannot undo");
@@ -133,7 +142,10 @@ const Explore = ({ onMatch: propOnMatch }) => {
     };
 
     const handleButtonSwipe = (action) => {
-        if (limitReached) return;
+        if (limitReached) {
+            setLimitModalDismissed(false);
+            return;
+        }
         if (navigator.vibrate) navigator.vibrate([30, 50]);
         if (users.length <= currentIndex) return;
         const target = users[currentIndex];
@@ -143,6 +155,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (limitReached && !limitModalDismissed) return;
             if (showUpgradeModal) {
                 if (e.key === 'Escape') setShowUpgradeModal(false);
                 return;
@@ -161,11 +174,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [currentIndex, users, selectedUser, limitReached, showUpgradeModal, genderFilter]);
-
-    if (limitReached) {
-        return <OutOfSwipesView onUpgrade={() => navigate('/subscription')} />;
-    }
+    }, [currentIndex, users, selectedUser, limitReached, limitModalDismissed, showUpgradeModal, genderFilter]);
 
     const currentBatch = users.slice(currentIndex, currentIndex + 2).reverse();
 
@@ -201,6 +210,11 @@ const Explore = ({ onMatch: propOnMatch }) => {
                         <div className="flex items-center justify-center font-bold text-slate-400">
                             Shuffling profiles...
                         </div>
+                    ) : limitReached ? (
+                        <LimitReachedNotice
+                            onUpgrade={() => navigate('/subscription')}
+                            onMatches={() => navigate('/matches')}
+                        />
                     ) : users.length > currentIndex ? (
                         <AnimatePresence>
                             {currentBatch.map((user) => (
@@ -283,6 +297,12 @@ const Explore = ({ onMatch: propOnMatch }) => {
                     }}
                 />
             </div>
+
+            <OutOfSwipesView
+                isOpen={limitReached && !limitModalDismissed}
+                onClose={() => setLimitModalDismissed(true)}
+                onUpgrade={() => navigate('/subscription')}
+            />
 
             {/* Profile Details Modal */}
             <AnimatePresence>

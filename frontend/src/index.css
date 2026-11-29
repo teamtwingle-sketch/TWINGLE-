@@ -151,3 +151,93 @@ body {
 .animate-scale-in {
   animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+@keyframes fireAuraPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes fireOuterDance {
+  0%, 100% {
+    opacity: 0.95;
+    transform: translateY(0) scaleX(1) scaleY(1) skewX(0deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-0.6px) scaleX(0.94) scaleY(1.08) skewX(-4deg);
+  }
+  55% {
+    opacity: 0.92;
+    transform: translateY(-1px) scaleX(1.06) scaleY(0.96) skewX(3deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-0.4px) scaleX(0.96) scaleY(1.05) skewX(-2deg);
+  }
+}
+
+@keyframes fireInnerCore {
+  0%, 100% {
+    opacity: 0.85;
+    transform: translateY(0) scaleX(0.96) scaleY(0.95);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-0.8px) scaleX(1.07) scaleY(1.12);
+  }
+  70% {
+    opacity: 0.88;
+    transform: translateY(-0.3px) scaleX(0.92) scaleY(1.02);
+  }
+}
+
+@keyframes fireSparkRise {
+  0% {
+    opacity: 0;
+    transform: translateY(1px) scale(0.6);
+  }
+  40% {
+    opacity: 0.95;
+    transform: translateY(-3px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-7px) scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fire-burn-active .fire-aura {
+    animation: fireAuraPulse 1.5s ease-in-out infinite;
+  }
+
+  .fire-burn-active .fire-outer {
+    transform-origin: 50% 90%;
+    animation: fireOuterDance 1.35s ease-in-out infinite;
+  }
+
+  .fire-burn-active .fire-core {
+    transform-origin: 50% 92%;
+    animation: fireInnerCore 1.05s ease-in-out infinite;
+  }
+
+  .fire-burn-active .fire-spark {
+    animation: fireSparkRise 1.7s ease-out infinite;
+  }
+}
+
+/* Modal dialog scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
