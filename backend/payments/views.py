@@ -123,7 +123,7 @@ class RedeemCouponView(views.APIView):
                 plan, _ = SubscriptionPlan.objects.get_or_create(
                     name='Platinum',
                     defaults={
-                        'price': 300.00,
+                        'price': 200.00,
                         'duration_days': 90,
                         'description': 'Unlimited Swipes, Travel Mode, 90 Days'
                     }

@@ -27,7 +27,7 @@ class Command(BaseCommand):
         SubscriptionPlan.objects.update_or_create(
             name='Platinum', 
             defaults={
-                'price': 400, 
+                'price': 200, 
                 'duration_days': 90, 
                 'description': 'Unlimited swipes, priority likes, profile boost'
             }
