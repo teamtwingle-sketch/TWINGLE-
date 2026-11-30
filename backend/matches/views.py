@@ -38,17 +38,29 @@ def _photo_is_available(photo, media_root, stored_paths):
     return name.lstrip('/') in stored_paths
 
 
-def _reset_and_check_swipe_limit(user):
+def _reset_and_check_swipe_limit(user, source='discovery'):
     """Update user activity, reset daily counter if stale, and return (limit, limit_reached)."""
     from django.utils import timezone
     User.objects.filter(pk=user.pk).update(last_activity=timezone.now())
     today = timezone.localdate()
-    if user.last_swipe_date < today:
+    feed = 'explore' if source == 'explore' else 'discovery'
+
+    if feed == 'explore':
+        if not user.last_explore_swipe_date or user.last_explore_swipe_date < today:
+            user.explore_swipes_today = 0
+            user.last_explore_swipe_date = today
+            user.save(update_fields=['explore_swipes_today', 'last_explore_swipe_date'])
+        limit = user.effective_explore_daily_swipe_limit
+        limit_reached = False if limit >= 100000 else (user.explore_swipes_today >= limit)
+        return limit, limit_reached
+
+    if not user.last_swipe_date or user.last_swipe_date < today:
         user.swipes_today = 0
         user.last_swipe_date = today
-        user.save()
+        user.save(update_fields=['swipes_today', 'last_swipe_date'])
     limit = user.effective_daily_swipe_limit
-    return limit, (user.swipes_today >= limit)
+    limit_reached = False if limit >= 100000 else (user.swipes_today >= limit)
+    return limit, limit_reached
 
 
 def _get_base_candidates(user):
@@ -119,10 +131,11 @@ class DiscoveryView(views.APIView):
         profile, created = Profile.objects.get_or_create(user=user)
         ensure_demo_users()
 
-        _, limit_reached = _reset_and_check_swipe_limit(user)
+        limit, limit_reached = _reset_and_check_swipe_limit(user, source='discovery')
         if limit_reached:
             resp = response.Response([], status=status.HTTP_200_OK)
             resp['X-Swipe-Limit-Reached'] = 'true'
+            resp['X-Swipe-Limit'] = str(limit)
             return resp
 
         base_candidates = _get_base_candidates(user)
@@ -178,6 +191,7 @@ class DiscoveryView(views.APIView):
 
         resp = response.Response(scored_results[:50], status=status.HTTP_200_OK)
         resp['X-Swipe-Limit-Reached'] = 'false'
+        resp['X-Swipe-Limit'] = str(limit)
         return resp
 
 
@@ -204,10 +218,11 @@ class ExploreUsersView(views.APIView):
 
         ensure_demo_users()
 
-        _, limit_reached = _reset_and_check_swipe_limit(user)
+        limit, limit_reached = _reset_and_check_swipe_limit(user, source='explore')
         if limit_reached:
             resp = response.Response([], status=status.HTTP_200_OK)
             resp['X-Swipe-Limit-Reached'] = 'true'
+            resp['X-Swipe-Limit'] = str(limit)
             return resp
 
         candidates = _get_base_candidates(user)
@@ -236,6 +251,7 @@ class ExploreUsersView(views.APIView):
 
         resp = response.Response(cards[:50], status=status.HTTP_200_OK)
         resp['X-Swipe-Limit-Reached'] = 'false'
+        resp['X-Swipe-Limit'] = str(limit)
         return resp
 
 class MatchListView(generics.ListAPIView):
@@ -380,32 +396,36 @@ class SwipeView(views.APIView):
         if is_blocked:
             return response.Response({"error": "Cannot swipe on blocked user"}, status=status.HTTP_403_FORBIDDEN)
         
-        # Check swipe limits
-        ensure_demo_photo_files()
-        from django.utils import timezone
-        User.objects.filter(pk=user.pk).update(last_activity=timezone.now())
-        today = timezone.localdate()
-        if user.last_swipe_date < today:
-            user.swipes_today = 0
-            user.last_swipe_date = today
-            user.save()
+        source = (request.data.get('source') or 'discovery').strip().lower()
+        if source not in ('discovery', 'explore'):
+            source = 'discovery'
 
-        # Use actual user limit
-        limit = user.effective_daily_swipe_limit
+        # Check swipe limits (Discovery: 6, Explore: 17 on free tier)
+        ensure_demo_photo_files()
+        limit, limit_reached = _reset_and_check_swipe_limit(user, source=source)
 
         existing_swipe = Swipe.objects.filter(swiper=user, target=target_user).first()
         if not existing_swipe:
-            if user.swipes_today >= limit:
-                return response.Response({"error": "Daily swipe limit reached. Upgrade for more."}, status=status.HTTP_403_FORBIDDEN)
+            if limit_reached:
+                msg = (
+                    "Explore daily swipe limit reached. Upgrade for more."
+                    if source == 'explore'
+                    else "Daily swipe limit reached. Upgrade for more."
+                )
+                return response.Response({"error": msg, "daily_limit": limit}, status=status.HTTP_403_FORBIDDEN)
 
         swipe, created = Swipe.objects.update_or_create(
             swiper=user, target=target_user,
-            defaults={'action': action}
+            defaults={'action': action, 'source': source} if not existing_swipe else {'action': action}
         )
 
         if created:
-            user.swipes_today += 1
-            user.save()
+            if source == 'explore':
+                user.explore_swipes_today += 1
+                user.save(update_fields=['explore_swipes_today'])
+            else:
+                user.swipes_today += 1
+                user.save(update_fields=['swipes_today'])
 
         # Check for Match
         is_match = False
@@ -479,11 +499,16 @@ class SwipeView(views.APIView):
                     except Exception as e:
                         print(f"Match WS notify error: {e}")
         
+        used_today = user.explore_swipes_today if source == 'explore' else user.swipes_today
+        is_limit_reached = False if limit >= 100000 else (used_today >= limit)
+
         return response.Response({
             "status": "success",
             "is_match": is_match,
             "match_details": match_details,
-            "limit_reached": user.swipes_today >= limit
+            "source": source,
+            "daily_limit": limit,
+            "limit_reached": is_limit_reached,
         })
 
 class UndoSwipeView(views.APIView):
@@ -491,6 +516,9 @@ class UndoSwipeView(views.APIView):
 
     def post(self, request):
         user = request.user
+        source = (request.data.get('source') or '').strip().lower()
+        if source not in ('discovery', 'explore'):
+            source = ''
         from django.utils import timezone
         
         # Reset back swipe counter if new day
@@ -508,8 +536,11 @@ class UndoSwipeView(views.APIView):
         if user.back_swipes_today >= limit:
             return response.Response({"error": "Daily back swipe limit reached."}, status=status.HTTP_403_FORBIDDEN)
             
-        # Get last swipe
-        last_swipe = Swipe.objects.filter(swiper=user).order_by('-timestamp').first()
+        # Get last swipe (optionally scoped to the active feed)
+        swipe_qs = Swipe.objects.filter(swiper=user)
+        if source:
+            swipe_qs = swipe_qs.filter(source=source)
+        last_swipe = swipe_qs.order_by('-timestamp').first()
         if not last_swipe:
             return response.Response({"error": "No swipes to undo"}, status=status.HTTP_400_BAD_REQUEST)
             
@@ -524,11 +555,22 @@ class UndoSwipeView(views.APIView):
             if is_demo_user(last_swipe.target):
                 Swipe.objects.filter(swiper=last_swipe.target, target=user).delete()
         
+        undo_source = last_swipe.source
         last_swipe.delete()
         
-        # Update counters
-        if user.swipes_today > 0:
-            user.swipes_today -= 1
+        # Update counters for the feed where that swipe was performed
+        if undo_source == 'explore':
+            if not user.last_explore_swipe_date or user.last_explore_swipe_date < today:
+                user.explore_swipes_today = 0
+                user.last_explore_swipe_date = today
+            elif user.explore_swipes_today > 0:
+                user.explore_swipes_today -= 1
+        else:
+            if not user.last_swipe_date or user.last_swipe_date < today:
+                user.swipes_today = 0
+                user.last_swipe_date = today
+            elif user.swipes_today > 0:
+                user.swipes_today -= 1
             
         user.back_swipes_today += 1
         user.save()

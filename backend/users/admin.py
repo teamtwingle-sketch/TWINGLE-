@@ -13,7 +13,7 @@ class CustomUserAdmin(UserAdmin):
         (None, {'fields': ('email', 'password')}),
         ('Personal info', {'fields': ('status',)}),
         ('Permissions', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
-        ('Premium', {'fields': ('is_premium', 'premium_expiry', 'swipes_today')}),
+        ('Premium', {'fields': ('is_premium', 'premium_expiry', 'swipes_today', 'explore_swipes_today')}),
     )
     add_fieldsets = (
         (None, {

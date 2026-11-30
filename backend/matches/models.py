@@ -7,10 +7,15 @@ class Swipe(models.Model):
         ('like', 'Like'),
         ('dislike', 'Dislike'),
     )
+    SOURCE_CHOICES = (
+        ('discovery', 'Discovery'),
+        ('explore', 'Explore'),
+    )
     
     swiper = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='swipes_made')
     target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='swipes_received')
     action = models.CharField(max_length=10, choices=ACTION_CHOICES)
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default='discovery')
     timestamp = models.DateTimeField(auto_now_add=True)
     
     class Meta:

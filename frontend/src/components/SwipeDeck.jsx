@@ -222,7 +222,7 @@ export const ProfileDetailsModal = ({ user, onClose }) => {
     );
 };
 
-export const OutOfSwipesView = ({ isOpen = true, onUpgrade, onClose }) => {
+export const OutOfSwipesView = ({ isOpen = true, onUpgrade, onClose, limit = 6, mode = 'discovery' }) => {
     const dialogRef = useRef(null);
     const titleId = useId();
 
@@ -306,7 +306,12 @@ export const OutOfSwipesView = ({ isOpen = true, onUpgrade, onClose }) => {
                     Out of Swipes!
                 </h1>
                 <p className="text-sm text-slate-500 mb-6 leading-relaxed">
-                    You've hit your daily limit of 6 free swipes. Discover more matches and keep the connections going by grabbing a Premium tier.
+                    {limit >= 60
+                        ? `You've hit your daily limit of ${limit} swipes.`
+                        : mode === 'explore'
+                            ? `You've hit your daily Explore limit of ${limit} free swipes.`
+                            : `You've hit your daily limit of ${limit} free swipes.`}{' '}
+                    Discover more matches and keep the connections going by grabbing a Premium tier.
                 </p>
 
                 <div className="w-full space-y-2.5">
@@ -331,12 +336,19 @@ export const OutOfSwipesView = ({ isOpen = true, onUpgrade, onClose }) => {
     );
 };
 
-export const LimitReachedNotice = ({ onUpgrade, onMatches }) => (
+export const LimitReachedNotice = ({ onUpgrade, onMatches, limit = 6, mode = 'discovery' }) => (
     <div className="text-center p-8 glass rounded-3xl max-w-sm">
         <div className="text-brand-primary text-5xl mb-3">💖</div>
-        <h2 className="text-xl font-black text-slate-900">Daily Swipe Limit Reached</h2>
+        <h2 className="text-xl font-black text-slate-900">
+            {mode === 'explore' ? 'Explore Swipe Limit Reached' : 'Daily Swipe Limit Reached'}
+        </h2>
         <p className="text-slate-500 mt-2 text-sm">
-            You have used all 6 free swipes today. Check your matches or upgrade for more swipes.
+            {limit >= 60
+                ? `You have used all ${limit} swipes today.`
+                : mode === 'explore'
+                    ? `You have used all ${limit} free Explore swipes today.`
+                    : `You have used all ${limit} free swipes today.`}{' '}
+            Check your matches or upgrade for more swipes.
         </p>
         <div className="mt-5 flex flex-col gap-2.5">
             <button

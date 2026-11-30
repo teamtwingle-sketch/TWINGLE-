@@ -22,6 +22,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const [selectedUser, setSelectedUser] = useState(null);
     const [limitReached, setLimitReached] = useState(false);
     const [limitModalDismissed, setLimitModalDismissed] = useState(false);
+    const [dailySwipeLimit, setDailySwipeLimit] = useState(6);
     const swipingLockRef = useRef(false);
     const redirectTimerRef = useRef(null);
 
@@ -37,6 +38,9 @@ const Discovery = ({ onMatch: propOnMatch }) => {
         try {
             const res = await api.get('/profile/');
             const p = res.data;
+            if (p.daily_swipe_limit) {
+                setDailySwipeLimit(p.daily_swipe_limit);
+            }
             if (p.swipe_limit_reached) {
                 setLimitReached(true);
             }
@@ -54,6 +58,10 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const fetchDiscovery = async () => {
         try {
             const res = await api.get('/discovery/');
+            const headerLimit = Number(res.headers?.['x-swipe-limit']);
+            if (Number.isFinite(headerLimit) && headerLimit > 0) {
+                setDailySwipeLimit(headerLimit);
+            }
             if (res.headers?.['x-swipe-limit-reached'] === 'true') {
                 setLimitReached(true);
                 setUsers([]);
@@ -76,8 +84,11 @@ const Discovery = ({ onMatch: propOnMatch }) => {
         if (swipingLockRef.current) return;
         swipingLockRef.current = true;
         try {
-            const res = await api.post('/swipe/', { target_id: targetId, action });
+            const res = await api.post('/swipe/', { target_id: targetId, action, source: 'discovery' });
 
+            if (res.data?.daily_limit) {
+                setDailySwipeLimit(res.data.daily_limit);
+            }
             if (res.data.limit_reached) {
                 setLimitReached(true);
                 setLimitModalDismissed(false);
@@ -109,7 +120,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const handleUndo = async () => {
         if (navigator.vibrate) navigator.vibrate(40);
         try {
-            await api.post('/swipe/undo/');
+            await api.post('/swipe/undo/', { source: 'discovery' });
             toast.success("Undone!");
             setLimitReached(false);
             setLimitModalDismissed(false);
@@ -165,6 +176,8 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                     <LimitReachedNotice
                         onUpgrade={() => navigate('/subscription')}
                         onMatches={() => navigate('/matches')}
+                        limit={dailySwipeLimit}
+                        mode="discovery"
                     />
                 ) : users.length > currentIndex ? (
                     <AnimatePresence>
@@ -206,6 +219,8 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                 isOpen={limitReached && !limitModalDismissed}
                 onClose={() => setLimitModalDismissed(true)}
                 onUpgrade={() => navigate('/subscription')}
+                limit={dailySwipeLimit}
+                mode="discovery"
             />
 
             <AnimatePresence>

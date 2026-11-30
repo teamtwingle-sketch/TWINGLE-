@@ -166,4 +166,4 @@ else:
     CORS_ALLOWED_ORIGINS = [origin.strip() for origin in cors_env.split(',') if origin.strip()]
     CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 
-CORS_EXPOSE_HEADERS = ['X-Swipe-Limit-Reached']
+CORS_EXPOSE_HEADERS = ['X-Swipe-Limit-Reached', 'X-Swipe-Limit']

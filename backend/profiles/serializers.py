@@ -27,6 +27,9 @@ class ProfileSerializer(serializers.ModelSerializer):
     swipes_today = serializers.IntegerField(source='user.effective_swipes_today', read_only=True)
     daily_swipe_limit = serializers.IntegerField(source='user.effective_daily_swipe_limit', read_only=True)
     swipe_limit_reached = serializers.BooleanField(source='user.is_swipe_limit_reached', read_only=True)
+    explore_swipes_today = serializers.IntegerField(source='user.effective_explore_swipes_today', read_only=True)
+    explore_daily_swipe_limit = serializers.IntegerField(source='user.effective_explore_daily_swipe_limit', read_only=True)
+    explore_swipe_limit_reached = serializers.BooleanField(source='user.is_explore_swipe_limit_reached', read_only=True)
 
     def get_photos(self, obj):
         qs = obj.user.photos.order_by('-is_primary', 'id')
@@ -48,6 +51,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             'district', 'height_cm', 'relationship_intents', 'bio', 'instagram_handle',
             'interests', 'interest_ids', 'photos', 'is_premium', 'premium_expiry', 'is_staff',
             'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
+            'explore_swipes_today', 'explore_daily_swipe_limit', 'explore_swipe_limit_reached',
             'is_verified', 'verification_status', 'verification_image'
         )
         read_only_fields = ('age',)

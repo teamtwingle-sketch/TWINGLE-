@@ -31,6 +31,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
     const [selectedUser, setSelectedUser] = useState(null);
     const [limitReached, setLimitReached] = useState(false);
     const [limitModalDismissed, setLimitModalDismissed] = useState(false);
+    const [dailySwipeLimit, setDailySwipeLimit] = useState(17);
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [requestedFilterLabel, setRequestedFilterLabel] = useState('Gender');
 
@@ -40,6 +41,10 @@ const Explore = ({ onMatch: propOnMatch }) => {
         setLoading(true);
         try {
             const res = await api.get(`/explore/?gender=${activeFilter}`);
+            const headerLimit = Number(res.headers?.['x-swipe-limit']);
+            if (Number.isFinite(headerLimit) && headerLimit > 0) {
+                setDailySwipeLimit(headerLimit);
+            }
             if (res.headers?.['x-swipe-limit-reached'] === 'true') {
                 setLimitReached(true);
                 setUsers([]);
@@ -67,7 +72,10 @@ const Explore = ({ onMatch: propOnMatch }) => {
                 const res = await api.get('/profile/');
                 const p = res.data;
                 setIsPremium(Boolean(p?.is_premium));
-                if (p?.swipe_limit_reached) {
+                if (p?.explore_daily_swipe_limit) {
+                    setDailySwipeLimit(p.explore_daily_swipe_limit);
+                }
+                if (p?.explore_swipe_limit_reached) {
                     setLimitReached(true);
                     setLoading(false);
                     return;
@@ -98,8 +106,11 @@ const Explore = ({ onMatch: propOnMatch }) => {
         if (swipingLockRef.current) return;
         swipingLockRef.current = true;
         try {
-            const res = await api.post('/swipe/', { target_id: targetId, action });
+            const res = await api.post('/swipe/', { target_id: targetId, action, source: 'explore' });
 
+            if (res.data?.daily_limit) {
+                setDailySwipeLimit(res.data.daily_limit);
+            }
             if (res.data.limit_reached) {
                 setLimitReached(true);
                 setLimitModalDismissed(false);
@@ -131,7 +142,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
     const handleUndo = async () => {
         if (navigator.vibrate) navigator.vibrate(40);
         try {
-            await api.post('/swipe/undo/');
+            await api.post('/swipe/undo/', { source: 'explore' });
             toast.success("Undone!");
             setLimitReached(false);
             setLimitModalDismissed(false);
@@ -214,6 +225,8 @@ const Explore = ({ onMatch: propOnMatch }) => {
                         <LimitReachedNotice
                             onUpgrade={() => navigate('/subscription')}
                             onMatches={() => navigate('/matches')}
+                            limit={dailySwipeLimit}
+                            mode="explore"
                         />
                     ) : users.length > currentIndex ? (
                         <AnimatePresence>
@@ -302,6 +315,8 @@ const Explore = ({ onMatch: propOnMatch }) => {
                 isOpen={limitReached && !limitModalDismissed}
                 onClose={() => setLimitModalDismissed(true)}
                 onUpgrade={() => navigate('/subscription')}
+                limit={dailySwipeLimit}
+                mode="explore"
             />
 
             {/* Profile Details Modal */}

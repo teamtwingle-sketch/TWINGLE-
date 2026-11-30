@@ -18,16 +18,21 @@ class UserSerializer(serializers.ModelSerializer):
     swipes_today = serializers.IntegerField(source='effective_swipes_today', read_only=True)
     daily_swipe_limit = serializers.IntegerField(source='effective_daily_swipe_limit', read_only=True)
     swipe_limit_reached = serializers.BooleanField(source='is_swipe_limit_reached', read_only=True)
+    explore_swipes_today = serializers.IntegerField(source='effective_explore_swipes_today', read_only=True)
+    explore_daily_swipe_limit = serializers.IntegerField(source='effective_explore_daily_swipe_limit', read_only=True)
+    explore_swipe_limit_reached = serializers.BooleanField(source='is_explore_swipe_limit_reached', read_only=True)
 
     class Meta:
         model = User
         fields = (
             'id', 'email', 'status', 'tier', 'is_premium', 'is_staff', 'is_superuser', 'premium_expiry',
             'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
+            'explore_swipes_today', 'explore_daily_swipe_limit', 'explore_swipe_limit_reached',
         )
         read_only_fields = (
             'id', 'status', 'tier', 'is_premium', 'is_staff', 'is_superuser', 'premium_expiry',
             'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
+            'explore_swipes_today', 'explore_daily_swipe_limit', 'explore_swipe_limit_reached',
         )
 
 class RegisterSerializer(serializers.ModelSerializer):
