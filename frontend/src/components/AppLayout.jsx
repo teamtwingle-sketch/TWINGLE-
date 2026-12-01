@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useId, useCallback } from 'react';
-import { Outlet, NavLink, Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
-import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff, Users, X, CheckCheck, Trash2 } from 'lucide-react';
+import { Outlet, NavLink, Navigate, Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
+import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff, Users, X, CheckCheck, Trash2, Lock } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { toast } from 'react-toastify';
 import api, { getMediaUrl, getWsUrl, DEFAULT_AVATAR_PLACEHOLDER } from '../api/client';
 
 import MatchPopup from './MatchPopup';
@@ -15,6 +16,14 @@ const AppLayout = ({ children }) => {
     const [newMatchCount, setNewMatchCount] = useState(0);
     const [myPhoto, setMyPhoto] = useState(null);
     const [incomingCall, setIncomingCall] = useState(null);
+    const [profileComplete, setProfileComplete] = useState(() => {
+        if (localStorage.getItem('is_staff') === 'true') return true;
+        const cached = localStorage.getItem('profile_complete');
+        if (cached === 'true') return true;
+        if (cached === 'false') return false;
+        return null;
+    });
+    const onboardingToastShownRef = useRef(false);
 
     const pathnameRef = useRef(location.pathname);
     pathnameRef.current = location.pathname;
@@ -24,6 +33,10 @@ const AppLayout = ({ children }) => {
     const isFullScreenPage = Boolean(isChatWindow);
     const isFullScreenRef = useRef(isFullScreenPage);
     isFullScreenRef.current = isFullScreenPage;
+
+    const isProfileSetupRoute = location.pathname === '/profile-setup';
+    const isAllowedStaffRoute = isStaff && location.pathname === '/admin-dashboard';
+    const isOnboardingLocked = !isStaff && profileComplete === false;
 
     const handleMatchPopup = (matchDetails) => {
         setMatchPopupData({
@@ -39,11 +52,14 @@ const AppLayout = ({ children }) => {
         if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
     };
 
-    // Fetch My Photo on Mount / Route Change / Profile Updates
+    // Fetch Profile Completion + My Photo on Mount / Route Change / Profile Updates
     useEffect(() => {
-        const fetchMyPhoto = async () => {
+        const fetchMyProfile = async () => {
             try {
                 const res = await api.get('/profile/');
+                const isComplete = isStaff ? true : Boolean(res.data?.is_profile_complete);
+                localStorage.setItem('profile_complete', String(isComplete));
+                setProfileComplete(isComplete);
                 if (res.data.photos && res.data.photos.length > 0) {
                     setMyPhoto(getMediaUrl(res.data.photos[0].image));
                 } else {
@@ -51,9 +67,21 @@ const AppLayout = ({ children }) => {
                 }
             } catch (e) { }
         };
-        fetchMyPhoto();
+        fetchMyProfile();
 
-        const handleProfileUpdated = () => fetchMyPhoto();
+        const handleProfileUpdated = (e) => {
+            if (typeof e?.detail?.is_profile_complete === 'boolean') {
+                const nextComplete = isStaff ? true : e.detail.is_profile_complete;
+                localStorage.setItem('profile_complete', String(nextComplete));
+                setProfileComplete(nextComplete);
+            } else {
+                const cached = localStorage.getItem('profile_complete');
+                if (cached === 'true' || cached === 'false') {
+                    setProfileComplete(isStaff ? true : cached === 'true');
+                }
+            }
+            fetchMyProfile();
+        };
         window.addEventListener('profile-updated', handleProfileUpdated);
 
         if (location.pathname === '/matches') {
@@ -63,12 +91,23 @@ const AppLayout = ({ children }) => {
             setIncomingCall(null);
         }
         return () => window.removeEventListener('profile-updated', handleProfileUpdated);
-    }, [location.pathname, isFullScreenPage]);
+    }, [location.pathname, isFullScreenPage, isStaff]);
 
-    // Poll for unread messages & incoming calls (when outside ChatWindow)
+    useEffect(() => {
+        if (isOnboardingLocked && !isProfileSetupRoute && !onboardingToastShownRef.current) {
+            onboardingToastShownRef.current = true;
+            toast.info('Please complete your profile setup first to unlock Twingle.', {
+                toastId: 'onboarding-lock-notice'
+            });
+        } else if (!isOnboardingLocked) {
+            onboardingToastShownRef.current = false;
+        }
+    }, [isOnboardingLocked, isProfileSetupRoute]);
+
+    // Poll for unread messages & incoming calls (when outside ChatWindow & profile setup complete)
     useEffect(() => {
         const token = localStorage.getItem('token');
-        if (!token) return;
+        if (!token || profileComplete !== true) return;
 
         const checkUnread = async () => {
             try {
@@ -103,7 +142,7 @@ const AppLayout = ({ children }) => {
             clearInterval(unreadInterval);
             clearInterval(callInterval);
         };
-    }, []);
+    }, [profileComplete]);
 
     // Listen for custom match event (from Discovery page)
     useEffect(() => {
@@ -129,7 +168,7 @@ const AppLayout = ({ children }) => {
     // Global WebSocket for Notifications (Matches) with auto-reconnect
     useEffect(() => {
         const token = localStorage.getItem('token');
-        if (!token) return;
+        if (!token || profileComplete !== true) return;
 
         let ws = null;
         let reconnectTimer = null;
@@ -193,7 +232,7 @@ const AppLayout = ({ children }) => {
             if (reconnectTimer) clearTimeout(reconnectTimer);
             if (ws) ws.close();
         };
-    }, []);
+    }, [profileComplete]);
 
     const handleAcceptGlobalCall = () => {
         if (!incomingCall) return;
@@ -215,7 +254,7 @@ const AppLayout = ({ children }) => {
         <div className="flex flex-col h-[100dvh] w-full bg-slate-50 overflow-hidden font-sans">
             {/* Global Incoming Call Banner (when browsing outside ChatWindow) */}
             <AnimatePresence>
-                {incomingCall && !isFullScreenPage && (
+                {incomingCall && !isFullScreenPage && !isOnboardingLocked && (
                     <motion.div
                         initial={{ y: -100, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
@@ -281,24 +320,35 @@ const AppLayout = ({ children }) => {
             {!isFullScreenPage && (
                 <header className="h-[68px] px-5 md:px-8 border-b border-slate-200/60 bg-white/80 backdrop-blur-2xl sticky top-0 z-10 flex items-center justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] pt-[env(safe-area-inset-top,0px)] shrink-0">
                     <div className="max-w-6xl mx-auto w-full flex items-center justify-between">
-                        <Link to="/" className="flex items-center gap-2">
+                        <Link to={isOnboardingLocked ? '/profile-setup' : '/'} className="flex items-center gap-2">
                             <div className="w-8 h-8 bg-gradient-to-br from-pink-600 to-rose-600 rounded-[10px] shadow-sm flex items-center justify-center transform hover:scale-105 active:scale-95 transition-all">
                                 <Sparkles className="text-white w-4 h-4 fill-white/90" />
                             </div>
                             <span className="font-[800] text-[22px] tracking-tight text-slate-800 drop-shadow-sm">TWINGLE</span>
                         </Link>
                         <div className="flex gap-2 items-center">
-                            <NotificationBell />
+                            {isOnboardingLocked ? (
+                                <Link
+                                    to="/profile-setup"
+                                    className="px-3.5 py-1.5 bg-amber-50 text-amber-700 text-[11px] font-black tracking-wide rounded-full border border-amber-200 flex items-center gap-1.5"
+                                >
+                                    <Lock size={12} aria-hidden="true" /> Setup Required
+                                </Link>
+                            ) : (
+                                <>
+                                    <NotificationBell />
 
-                            {isStaff && (
-                                <NavLink to="/admin-dashboard" className="px-3 py-1.5 bg-slate-900 text-white text-[11px] font-black tracking-wide rounded-full shadow-md active:scale-95 transition-transform flex items-center gap-1">
-                                    <ShieldAlert size={12} /> Admin
-                                </NavLink>
+                                    {isStaff && (
+                                        <NavLink to="/admin-dashboard" className="px-3 py-1.5 bg-slate-900 text-white text-[11px] font-black tracking-wide rounded-full shadow-md active:scale-95 transition-transform flex items-center gap-1">
+                                            <ShieldAlert size={12} /> Admin
+                                        </NavLink>
+                                    )}
+
+                                    <NavLink to="/subscription" className="px-3.5 py-1.5 bg-gradient-to-r from-rose-50 to-pink-50 text-rose-700 text-[11px] font-black tracking-wide rounded-full border border-rose-200/50 shadow-sm hover:shadow-md active:scale-95 transition-all">
+                                        PREMIUM
+                                    </NavLink>
+                                </>
                             )}
-
-                            <NavLink to="/subscription" className="px-3.5 py-1.5 bg-gradient-to-r from-rose-50 to-pink-50 text-rose-700 text-[11px] font-black tracking-wide rounded-full border border-rose-200/50 shadow-sm hover:shadow-md active:scale-95 transition-all">
-                                PREMIUM
-                            </NavLink>
                         </div>
                     </div>
                 </header>
@@ -306,7 +356,13 @@ const AppLayout = ({ children }) => {
 
             {/* Main Content Area */}
             <main className={`relative flex-1 overflow-y-auto flex flex-col bg-[#eaeff5] ${!isFullScreenPage ? 'pb-0' : ''}`}>
-                {children
+                {!isProfileSetupRoute && !isAllowedStaffRoute && profileComplete === false ? (
+                    <Navigate to="/profile-setup" replace />
+                ) : !isProfileSetupRoute && !isAllowedStaffRoute && profileComplete === null ? (
+                    <div className="flex-1 flex items-center justify-center">
+                        <div className="w-10 h-10 border-4 border-brand-primary border-t-transparent rounded-full animate-spin" />
+                    </div>
+                ) : children
                     ? React.Children.map(children, child =>
                         React.isValidElement(child)
                             ? React.cloneElement(child, { onMatch: handleMatchPopup })
@@ -319,10 +375,10 @@ const AppLayout = ({ children }) => {
             {!isFullScreenPage && (
                 <nav className="h-[84px] md:h-[72px] bg-white/90 backdrop-blur-3xl border-t border-slate-200/40 flex items-center justify-center px-2 pb-[env(safe-area-inset-bottom,20px)] md:pb-1 pt-1 shadow-[0_-10px_40px_rgba(0,0,0,0.06)] z-20 shrink-0 select-none">
                     <div className="w-full max-w-md md:max-w-lg mx-auto flex items-center justify-around">
-                        <NavItem to="/" icon={<Flame />} label="Discover" />
-                        <NavItem to="/matches" icon={<Star />} label="Matches" badgeCount={newMatchCount} />
-                        <NavItem to="/explore" icon={<Users />} label="Explore" />
-                        <NavItem to="/chats" icon={<MessageCircle />} label="Chats" badgeCount={unreadCount} />
+                        <NavItem to="/" icon={<Flame />} label="Discover" locked={isOnboardingLocked} />
+                        <NavItem to="/matches" icon={<Star />} label="Matches" badgeCount={isOnboardingLocked ? 0 : newMatchCount} locked={isOnboardingLocked} />
+                        <NavItem to="/explore" icon={<Users />} label="Explore" locked={isOnboardingLocked} />
+                        <NavItem to="/chats" icon={<MessageCircle />} label="Chats" badgeCount={isOnboardingLocked ? 0 : unreadCount} locked={isOnboardingLocked} />
                         <NavItem to="/profile-setup" icon={<User />} label="Profile" />
                     </div>
                 </nav>
@@ -331,35 +387,66 @@ const AppLayout = ({ children }) => {
     );
 };
 
-const NavItem = ({ to, icon, label, badgeCount }) => (
-    <NavLink
-        to={to}
-        className={({ isActive }) => `
-      flex flex-col items-center justify-center gap-[3px] w-16 transition-all duration-300 relative active:scale-90
-      ${isActive ? 'text-brand-primary' : 'text-slate-400 hover:text-slate-600'}
-    `}
-    >
-        {({ isActive }) => (
-            <>
+const NavItem = ({ to, icon, label, badgeCount, locked = false }) => {
+    if (locked) {
+        return (
+            <button
+                type="button"
+                aria-disabled="true"
+                onClick={() =>
+                    toast.info(`Complete your profile setup first to unlock ${label}!`, {
+                        toastId: 'onboarding-lock-tab'
+                    })
+                }
+                className="flex flex-col items-center justify-center gap-[3px] w-16 transition-all duration-300 relative text-slate-300 cursor-not-allowed"
+            >
                 <div className="relative">
                     {React.cloneElement(icon, {
                         size: 26,
-                        strokeWidth: isActive ? 3 : 2,
-                        className: `transition-all duration-300 ${isActive ? 'scale-110 drop-shadow-md' : 'scale-100'}`
+                        strokeWidth: 2,
+                        className: 'opacity-50'
                     })}
-                    {badgeCount > 0 && (
-                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-black text-white ring-2 ring-white">
-                            {badgeCount > 9 ? '9+' : badgeCount}
-                        </span>
-                    )}
+                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-100 text-amber-700 ring-2 ring-white">
+                        <Lock size={9} strokeWidth={2.5} aria-hidden="true" />
+                    </span>
                 </div>
-                <span className={`text-[10px] tracking-wide transition-all ${isActive ? 'font-black scale-105' : 'font-semibold'}`}>
+                <span className="text-[10px] tracking-wide font-semibold">
                     {label}
                 </span>
-            </>
-        )}
-    </NavLink>
-);
+            </button>
+        );
+    }
+
+    return (
+        <NavLink
+            to={to}
+            className={({ isActive }) => `
+      flex flex-col items-center justify-center gap-[3px] w-16 transition-all duration-300 relative active:scale-90
+      ${isActive ? 'text-brand-primary' : 'text-slate-400 hover:text-slate-600'}
+    `}
+        >
+            {({ isActive }) => (
+                <>
+                    <div className="relative">
+                        {React.cloneElement(icon, {
+                            size: 26,
+                            strokeWidth: isActive ? 3 : 2,
+                            className: `transition-all duration-300 ${isActive ? 'scale-110 drop-shadow-md' : 'scale-100'}`
+                        })}
+                        {badgeCount > 0 && (
+                            <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-black text-white ring-2 ring-white">
+                                {badgeCount > 9 ? '9+' : badgeCount}
+                            </span>
+                        )}
+                    </div>
+                    <span className={`text-[10px] tracking-wide transition-all ${isActive ? 'font-black scale-105' : 'font-semibold'}`}>
+                        {label}
+                    </span>
+                </>
+            )}
+        </NavLink>
+    );
+};
 
 const formatNotificationTime = (isoDate) => {
     if (!isoDate) return '';

@@ -3,6 +3,7 @@ from rest_framework import viewsets, permissions, response, status, serializers,
 from .models import ChatMessage
 from matches.models import Match
 from reports.models import Block
+from profiles.permissions import IsProfileComplete
 from django.db.models import Q
 from users.models import User
 from django.utils import timezone
@@ -33,7 +34,7 @@ class MessageSerializer(serializers.ModelSerializer):
 
 class ChatViewSet(viewsets.ModelViewSet):
     serializer_class = MessageSerializer
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def get_queryset(self):
         other_user_id = self.request.query_params.get('user_id')
@@ -150,7 +151,7 @@ class ChatViewSet(viewsets.ModelViewSet):
         return response.Response(serializer.data, status=status.HTTP_201_CREATED)
 
 class TypingView(views.APIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def post(self, request):
         receiver_id = request.data.get('receiver_id')
@@ -160,7 +161,7 @@ class TypingView(views.APIView):
         return response.Response({"status": "ok"})
 
 class ChatListView(generics.ListAPIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
     
     def get(self, request):
         from profiles.demo_users import ensure_demo_photo_files
@@ -233,7 +234,7 @@ class CallSerializer(serializers.ModelSerializer):
 class CallViewSet(viewsets.ModelViewSet):
     queryset = Call.objects.all()
     serializer_class = CallSerializer
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     @action(detail=False, methods=['post'])
     def start(self, request):
@@ -373,7 +374,7 @@ class PublicMessageSerializer(serializers.ModelSerializer):
 class PublicChatViewSet(viewsets.ModelViewSet):
     queryset = PublicMessage.objects.order_by('-timestamp')[:50] # Last 50 messages
     serializer_class = PublicMessageSerializer
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def get_queryset(self):
         # Return in timeline order (oldest first) for frontend, but slice from newest

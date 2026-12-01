@@ -27,8 +27,13 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const redirectTimerRef = useRef(null);
 
     useEffect(() => {
-        checkProfile();
-        fetchDiscovery();
+        const init = async () => {
+            const complete = await checkProfile();
+            if (complete) {
+                await fetchDiscovery();
+            }
+        };
+        init();
         return () => {
             if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
         };
@@ -45,14 +50,18 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                 setLimitReached(true);
             }
 
-            if (!p.gender || !p.dob || !p.relationship_intents?.length || !p.photos?.length) {
+            if (p.is_profile_complete === false || !p.first_name?.trim() || !p.gender || !p.interested_in || !p.dob || !p.relationship_intents?.length || !p.photos?.length) {
+                localStorage.setItem('profile_complete', 'false');
                 setProfileCompleted(false);
-                toast.warning("Please complete your profile to start matching!");
-                redirectTimerRef.current = setTimeout(() => {
-                    window.location.href = '/profile-setup';
-                }, 1500);
+                setLoading(false);
+                toast.warning("Please complete your profile setup first!", { toastId: 'onboarding-lock-notice' });
+                navigate('/profile-setup', { replace: true });
+                return false;
             }
-        } catch (err) { }
+            return true;
+        } catch (err) {
+            return true;
+        }
     };
 
     const fetchDiscovery = async () => {

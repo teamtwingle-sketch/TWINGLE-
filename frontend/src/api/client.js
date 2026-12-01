@@ -64,6 +64,7 @@ const clearAuthAndRedirect = () => {
     localStorage.removeItem('refresh');
     localStorage.removeItem('user_id');
     localStorage.removeItem('is_staff');
+    localStorage.removeItem('profile_complete');
     if (!window.location.pathname.includes('/login')) {
         window.location.href = '/login';
     }
@@ -120,6 +121,15 @@ api.interceptors.response.use(
 
         if (statusCode === 401 && !isAuthEndpoint) {
             clearAuthAndRedirect();
+        } else if (
+            statusCode === 403 &&
+            String(error.response?.data?.detail || '').toLowerCase().includes('complete your profile setup')
+        ) {
+            localStorage.setItem('profile_complete', 'false');
+            window.dispatchEvent(new Event('profile-updated'));
+            if (window.location.pathname !== '/profile-setup') {
+                window.location.href = '/profile-setup';
+            }
         }
         return Promise.reject(error);
     }

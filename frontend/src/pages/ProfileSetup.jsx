@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api, { getMediaUrl } from '../api/client';
 import { toast } from 'react-toastify';
-import { Camera, Save, LogOut, ChevronDown, X, Check, Clock, UploadCloud, Instagram, ExternalLink } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Camera, Save, LogOut, ChevronDown, X, Check, Clock, UploadCloud, Instagram, ExternalLink, Lock, Sparkles, Trash2, AlertTriangle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 
 const compressImage = (file, maxWidth = 1000, maxHeight = 1000, quality = 0.85) => {
     return new Promise((resolve) => {
@@ -56,20 +56,27 @@ const compressImage = (file, maxWidth = 1000, maxHeight = 1000, quality = 0.85) 
 };
 
 const ProfileSetup = () => {
+    const navigate = useNavigate();
     const [profile, setProfile] = useState({
         first_name: '',
         dob: '',
-        gender: 'male',
-        interested_in: 'female',
+        gender: '',
+        interested_in: '',
         district: 'ernakulam',
         bio: '',
         relationship_intents: [],
+        interest_ids: [],
         height_cm: '',
         instagram_handle: '',
         photos: [],
+        is_profile_complete: false,
+        missing_profile_fields: [],
         verification_attempts: 0 // New field to track attempts
     });
+    const [availableInterests, setAvailableInterests] = useState([]);
     const [loading, setLoading] = useState(true);
+    const startedOnboardingRef = useRef(false);
+    const isMountedRef = useRef(true);
 
     // Camera Logic
     const videoRef = useRef(null);
@@ -95,11 +102,15 @@ const ProfileSetup = () => {
         try {
             setIsCameraOpen(true);
             const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+            if (!isMountedRef.current) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
+            }
             streamRef.current = stream;
 
             // Small delay to ensure ref is attached
             setTimeout(() => {
-                if (videoRef.current) {
+                if (isMountedRef.current && videoRef.current) {
                     videoRef.current.srcObject = stream;
                 }
             }, 100);
@@ -124,16 +135,28 @@ const ProfileSetup = () => {
         if (videoRef.current && canvasRef.current) {
             const video = videoRef.current;
             const canvas = canvasRef.current;
+            if (!video.videoWidth || !video.videoHeight) {
+                toast.info("Camera is initializing, please wait a moment.");
+                return;
+            }
             const context = canvas.getContext('2d');
 
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
+            context.save();
+            context.translate(canvas.width, 0);
+            context.scale(-1, 1);
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            context.restore();
 
             canvas.toBlob(blob => {
+                if (!blob) {
+                    toast.error("Could not capture selfie, please try again.");
+                    return;
+                }
                 setCapturedImage(blob);
                 stopCamera();
-            }, 'image/jpeg', 0.8);
+            }, 'image/jpeg', 0.85);
         }
     };
 
@@ -169,7 +192,7 @@ const ProfileSetup = () => {
             const newCount = (localAttempts.count || 0) + 1;
             localStorage.setItem('verification_attempts', JSON.stringify({ month: currentMonth, count: newCount }));
 
-            await fetchProfile();
+            await fetchProfile({ preserveForm: true });
             setCapturedImage(null);
         } catch (err) {
             toast.dismiss();
@@ -177,34 +200,71 @@ const ProfileSetup = () => {
         }
     };
 
+    const fetchInterests = async () => {
+        try {
+            const res = await api.get('/interests/');
+            if (Array.isArray(res.data)) {
+                setAvailableInterests(res.data);
+            }
+        } catch (err) { }
+    };
+
     useEffect(() => {
+        isMountedRef.current = true;
         fetchProfile();
+        fetchInterests();
 
         // Cleanup camera on unmount
         return () => {
+            isMountedRef.current = false;
             if (streamRef.current) {
                 streamRef.current.getTracks().forEach(track => track.stop());
+                streamRef.current = null;
             }
         };
     }, []);
 
-    const fetchProfile = async () => {
+    const fetchProfile = async ({ preserveForm = false } = {}) => {
         try {
             const res = await api.get('/profile/');
-            setProfile({
-                ...res.data,
-                first_name: res.data.first_name || '',
-                dob: res.data.dob || '',
-                bio: res.data.bio || '',
-                gender: res.data.gender || 'male',
-                interested_in: res.data.interested_in || 'female',
-                district: res.data.district || 'ernakulam',
-                height_cm: res.data.height_cm ?? '',
-                relationship_intents: Array.isArray(res.data.relationship_intents) ? res.data.relationship_intents : [],
-                instagram_handle: res.data.instagram_handle || '',
-                photos: res.data.photos || [],
-                verification_attempts: res.data.verification_attempts || 0
-            });
+            const isComplete = Boolean(res.data?.is_profile_complete);
+            if (!isComplete) {
+                startedOnboardingRef.current = true;
+            }
+            localStorage.setItem('profile_complete', String(isComplete));
+
+            if (preserveForm) {
+                setProfile(prev => ({
+                    ...prev,
+                    photos: res.data.photos || [],
+                    is_verified: Boolean(res.data.is_verified),
+                    verification_status: res.data.verification_status ?? prev.verification_status,
+                    verification_image: res.data.verification_image ?? prev.verification_image,
+                    is_profile_complete: isComplete,
+                    missing_profile_fields: Array.isArray(res.data?.missing_profile_fields) ? res.data.missing_profile_fields : [],
+                }));
+            } else {
+                const existingInterestIds = Array.isArray(res.data?.interests)
+                    ? res.data.interests.map(i => i.id)
+                    : [];
+                setProfile({
+                    ...res.data,
+                    first_name: res.data.first_name || '',
+                    dob: res.data.dob || '',
+                    bio: res.data.bio || '',
+                    gender: res.data.gender || '',
+                    interested_in: res.data.interested_in || '',
+                    district: res.data.district || 'ernakulam',
+                    height_cm: res.data.height_cm ?? '',
+                    relationship_intents: Array.isArray(res.data.relationship_intents) ? res.data.relationship_intents : [],
+                    interest_ids: existingInterestIds,
+                    instagram_handle: res.data.instagram_handle || '',
+                    photos: res.data.photos || [],
+                    is_profile_complete: isComplete,
+                    missing_profile_fields: Array.isArray(res.data?.missing_profile_fields) ? res.data.missing_profile_fields : [],
+                    verification_attempts: res.data.verification_attempts || 0
+                });
+            }
 
             // Sync with local storage for extra safety if backend doesn't persist
             const localAttempts = JSON.parse(localStorage.getItem('verification_attempts') || '{}');
@@ -214,30 +274,48 @@ const ProfileSetup = () => {
             }
 
             setLoading(false);
+            return res.data;
         } catch (err) {
             console.error(err);
             setLoading(false);
+            return null;
         }
     };
 
     const handleSave = async () => {
         if (saving) return;
-        if (!profile.first_name) return toast.error('First Name is required');
-        if (!profile.gender) return toast.error('Gender is required');
+        const cleanName = (profile.first_name || '').trim();
+        if (!cleanName) return toast.error('Display Name is required');
+        if (!profile.gender) return toast.error('Please select your gender');
+        if (!profile.interested_in) return toast.error('Please select who you are looking for');
         if (!profile.dob) return toast.error('Date of Birth is required');
 
-        // Age Check
-        const birthDate = new Date(profile.dob);
+        // Local-date age check (avoids UTC midnight off-by-one bug)
+        const dobParts = String(profile.dob).split('-').map(Number);
+        if (dobParts.length !== 3 || dobParts.some(Number.isNaN)) {
+            return toast.error('Please enter a valid Date of Birth');
+        }
+        const [birthYear, birthMonth, birthDay] = dobParts;
         const today = new Date();
-        let age = today.getFullYear() - birthDate.getFullYear();
-        const m = today.getMonth() - birthDate.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        let age = today.getFullYear() - birthYear;
+        const currentMonth = today.getMonth() + 1;
+        const currentDay = today.getDate();
+        if (currentMonth < birthMonth || (currentMonth === birthMonth && currentDay < birthDay)) {
             age--;
         }
         if (age < 18) {
             return toast.error("You must be at least 18 years old to use Twingle.");
         }
-        if (!profile.relationship_intents || profile.relationship_intents.length === 0) return toast.error('Select at least one intent');
+
+        let parsedHeight = null;
+        if (profile.height_cm !== '' && profile.height_cm !== null && profile.height_cm !== undefined) {
+            parsedHeight = Number(profile.height_cm);
+            if (!Number.isInteger(parsedHeight) || parsedHeight < 100 || parsedHeight > 250) {
+                return toast.error('Height must be a whole number between 100 and 250 cm');
+            }
+        }
+
+        if (!profile.relationship_intents || profile.relationship_intents.length === 0) return toast.error('Select at least one relationship goal');
 
         const cleanInstagram = profile.instagram_handle
             ? profile.instagram_handle
@@ -249,26 +327,44 @@ const ProfileSetup = () => {
             : '';
 
         const payload = {
-            first_name: profile.first_name,
+            first_name: cleanName,
             dob: profile.dob,
             gender: profile.gender,
             interested_in: profile.interested_in,
             district: profile.district,
-            bio: profile.bio || '',
+            bio: (profile.bio || '').slice(0, 500),
             instagram_handle: cleanInstagram,
             relationship_intents: profile.relationship_intents,
-            height_cm: profile.height_cm === '' || profile.height_cm === null ? null : profile.height_cm,
+            height_cm: parsedHeight,
+            ...(availableInterests.length > 0 ? { interest_ids: profile.interest_ids || [] } : {}),
         };
 
         setSaving(true);
         try {
             const res = await api.patch('/profile/', payload);
+            const isNowComplete = Boolean(res.data?.is_profile_complete);
+            const missingFields = Array.isArray(res.data?.missing_profile_fields) ? res.data.missing_profile_fields : [];
+            localStorage.setItem('profile_complete', String(isNowComplete));
+
             setProfile(prev => ({
                 ...prev,
-                instagram_handle: res.data?.instagram_handle ?? cleanInstagram
+                first_name: res.data?.first_name ?? cleanName,
+                instagram_handle: res.data?.instagram_handle ?? cleanInstagram,
+                interests: res.data?.interests ?? prev.interests,
+                is_profile_complete: isNowComplete,
+                missing_profile_fields: missingFields,
             }));
-            if (!profile.photos || profile.photos.length === 0) {
-                toast.info('Profile details saved! Add at least one photo to start matching.');
+
+            window.dispatchEvent(new CustomEvent('profile-updated', {
+                detail: { is_profile_complete: isNowComplete }
+            }));
+
+            if (isNowComplete && startedOnboardingRef.current) {
+                startedOnboardingRef.current = false;
+                toast.success('Profile setup complete! Welcome to Twingle 🎉');
+                setTimeout(() => navigate('/', { replace: true }), 0);
+            } else if (!isNowComplete) {
+                toast.info('Profile details saved! Upload at least 1 photo above to unlock all features.');
             } else {
                 toast.success('Profile updated successfully!');
             }
@@ -283,12 +379,38 @@ const ProfileSetup = () => {
         }
     };
 
+    const handleSetPrimaryPhoto = async (photoId) => {
+        try {
+            await api.patch(`/photos/${photoId}/`, { is_primary: true });
+            const refreshed = await fetchProfile({ preserveForm: true });
+            window.dispatchEvent(new CustomEvent('profile-updated', {
+                detail: { is_profile_complete: Boolean(refreshed?.is_profile_complete) }
+            }));
+            toast.success("Main photo updated");
+        } catch (err) {
+            toast.error("Failed to set main photo");
+        }
+    };
+
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('refresh');
         localStorage.removeItem('user_id');
         localStorage.removeItem('is_staff');
+        localStorage.removeItem('profile_complete');
         window.location.href = '/';
+    };
+
+    const handleDeleteAccount = async () => {
+        if (window.confirm("Are you sure you want to PERMANENTLY delete your account? This action cannot be undone.")) {
+            try {
+                await api.delete('/auth/delete/');
+                localStorage.clear();
+                window.location.href = '/';
+            } catch (e) {
+                toast.error("Failed to delete account");
+            }
+        }
     };
 
     const toggleIntent = (intent) => {
@@ -300,39 +422,47 @@ const ProfileSetup = () => {
         }));
     };
 
+    const toggleInterest = (interestId) => {
+        setProfile(prev => {
+            const current = Array.isArray(prev.interest_ids) ? prev.interest_ids : [];
+            return {
+                ...prev,
+                interest_ids: current.includes(interestId)
+                    ? current.filter(id => id !== interestId)
+                    : [...current, interestId]
+            };
+        });
+    };
+
     if (loading) return (
         <div className="flex items-center justify-center h-screen bg-slate-50">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-primary"></div>
         </div>
     );
 
+    const hasPhoto = Boolean(profile.photos && profile.photos.length > 0);
+    const hasBasicInfo = Boolean(profile.first_name?.trim() && profile.dob && profile.gender && profile.interested_in);
+    const hasGoals = Boolean(profile.relationship_intents && profile.relationship_intents.length > 0);
+    const isOnboarding = !profile.is_profile_complete;
+    const hasExplicitPrimary = (profile.photos || []).some(p => p.is_primary);
+
+    const nowDate = new Date();
+    const max18Dob = `${nowDate.getFullYear() - 18}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
+
     return (
-        <div className="bg-[#eaeff5] min-h-screen">
+        <div className="bg-[#eaeff5] min-h-screen overflow-x-clip">
             {/* Sticky Header */}
             <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-4 pt-safe shadow-sm">
                 <div className="max-w-lg mx-auto w-full flex justify-between items-center">
                     <div>
-                        <h1 className="text-2xl font-black text-slate-800 font-outfit tracking-tight">Edit Profile</h1>
-                        <p className="text-xs font-semibold text-slate-500 tracking-wide">Customize your public card</p>
+                        <h1 className="text-2xl font-black text-slate-800 font-outfit tracking-tight">
+                            {isOnboarding ? 'Complete Your Profile' : 'Edit Profile'}
+                        </h1>
+                        <p className="text-xs font-semibold text-slate-500 tracking-wide">
+                            {isOnboarding ? 'Finish setup to unlock Discover, Explore, Matches & Chats' : 'Customize your public card'}
+                        </p>
                     </div>
                     <div className="flex gap-2">
-                        <button
-                            type="button"
-                            onClick={async () => {
-                                if (window.confirm("Are you sure you want to PERMANENTLY delete your account? This action cannot be undone.")) {
-                                    try {
-                                        await api.delete('/auth/delete/');
-                                        localStorage.clear();
-                                        window.location.href = '/';
-                                    } catch (e) { toast.error("Failed to delete account"); }
-                                }
-                            }}
-                            className="p-2.5 bg-red-50 text-red-500 rounded-full hover:bg-red-100 active:scale-95 transition-all"
-                            title="Delete Account"
-                            aria-label="Delete Account"
-                        >
-                            <X size={18} strokeWidth={2.5} />
-                        </button>
                         <button
                             type="button"
                             onClick={handleLogout}
@@ -348,15 +478,58 @@ const ProfileSetup = () => {
 
             <div className="p-5 pb-32 space-y-8 max-w-lg mx-auto">
 
+                {isOnboarding && (
+                    <section className="bg-gradient-to-br from-rose-50 via-white to-pink-50 rounded-[2rem] p-5 border border-rose-200/80 shadow-sm space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
+                                    <Sparkles size={16} aria-hidden="true" />
+                                </div>
+                                <div>
+                                    <h2 className="text-sm font-black text-slate-900">Step 1: Set up your profile first</h2>
+                                    <p className="text-xs text-slate-500">Complete all 3 items and save to unlock Twingle</p>
+                                </div>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-[11px] font-black shrink-0">
+                                {[hasPhoto, hasBasicInfo, hasGoals].filter(Boolean).length}/3
+                            </span>
+                        </div>
+
+                        <div className="grid gap-2 text-xs font-semibold">
+                            <div className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border ${hasPhoto ? 'bg-green-50/80 border-green-200 text-green-800' : 'bg-white border-slate-200/80 text-slate-700'}`}>
+                                <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${hasPhoto ? 'bg-green-500 text-white' : 'bg-slate-200 text-slate-500'}`}>
+                                    <Check size={12} strokeWidth={3} aria-hidden="true" />
+                                </span>
+                                <span>Upload at least 1 profile photo</span>
+                            </div>
+                            <div className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border ${hasBasicInfo ? 'bg-green-50/80 border-green-200 text-green-800' : 'bg-white border-slate-200/80 text-slate-700'}`}>
+                                <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${hasBasicInfo ? 'bg-green-500 text-white' : 'bg-slate-200 text-slate-500'}`}>
+                                    <Check size={12} strokeWidth={3} aria-hidden="true" />
+                                </span>
+                                <span>Fill Display Name, Gender, Looking For &amp; 18+ Birthday</span>
+                            </div>
+                            <div className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border ${hasGoals ? 'bg-green-50/80 border-green-200 text-green-800' : 'bg-white border-slate-200/80 text-slate-700'}`}>
+                                <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${hasGoals ? 'bg-green-500 text-white' : 'bg-slate-200 text-slate-500'}`}>
+                                    <Check size={12} strokeWidth={3} aria-hidden="true" />
+                                </span>
+                                <span>Pick at least 1 Relationship Goal &amp; tap Save</span>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
                 {/* Photos Section */}
                 <section>
-                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 ml-1">Profile Photos</label>
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 ml-1">
+                        Profile Photos <span className="text-rose-500">*</span>
+                    </label>
                     <div className="flex gap-4 overflow-x-auto pb-4 -mx-5 px-5 snap-x snap-mandatory scrollbar-hide">
                         {/* Add Photo Button (First if photos exist, to encourage adding more) */}
                         {(!profile.photos || profile.photos.length < 6) && (
                             <div className="relative flex-shrink-0 w-[100px] h-[140px] bg-white rounded-3xl border-2 border-dashed border-brand-primary/30 flex flex-col items-center justify-center gap-2 shadow-sm text-brand-primary snap-center active:scale-95 transition-transform overflow-hidden group">
                                 <input
                                     type="file"
+                                    aria-label="Upload profile photo"
                                     className="absolute inset-0 opacity-0 cursor-pointer z-10"
                                     accept="image/*"
                                     onChange={async (e) => {
@@ -374,9 +547,16 @@ const ProfileSetup = () => {
 
                                             await api.post('/photos/', formData);
                                             setBrokenPhotos({});
-                                            await fetchProfile();
-                                            window.dispatchEvent(new Event('profile-updated'));
+                                            const refreshed = await fetchProfile({ preserveForm: true });
+                                            window.dispatchEvent(new CustomEvent('profile-updated', {
+                                                detail: { is_profile_complete: Boolean(refreshed?.is_profile_complete) }
+                                            }));
                                             toast.update(toastId, { render: "Successfully uploaded", type: "success", isLoading: false, autoClose: 1500 });
+                                            if (refreshed?.is_profile_complete && startedOnboardingRef.current) {
+                                                startedOnboardingRef.current = false;
+                                                toast.success('Profile setup complete! Welcome to Twingle 🎉');
+                                                setTimeout(() => navigate('/', { replace: true }), 0);
+                                            }
                                         } catch (err) {
                                             toast.update(toastId, { render: err.response?.data?.image?.[0] || err.response?.data?.detail || "Upload failed", type: "error", isLoading: false, autoClose: 2500 });
                                         }
@@ -389,7 +569,9 @@ const ProfileSetup = () => {
                             </div>
                         )}
 
-                        {profile.photos?.map((photo, idx) => (
+                        {profile.photos?.map((photo, idx) => {
+                            const isMainPhoto = hasExplicitPrimary ? Boolean(photo.is_primary) : idx === 0;
+                            return (
                             <div key={photo.id} className="relative flex-shrink-0 w-[100px] h-[140px] rounded-3xl overflow-hidden shadow-md snap-center border-2 border-white bg-slate-100">
                                 {brokenPhotos[photo.id] ? (
                                     <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-rose-50 text-rose-500">
@@ -405,10 +587,19 @@ const ProfileSetup = () => {
                                         onError={() => setBrokenPhotos(prev => ({ ...prev, [photo.id]: true }))}
                                     />
                                 )}
-                                {(idx === 0 || photo.is_primary) && (
+                                {isMainPhoto ? (
                                     <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-rose-500/90 text-white text-[10px] font-black uppercase tracking-wider shadow-sm">
                                         Main
                                     </span>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSetPrimaryPhoto(photo.id)}
+                                        className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white text-[9px] font-bold uppercase tracking-wide z-10 transition-colors"
+                                        title="Set as main photo"
+                                    >
+                                        Set Main
+                                    </button>
                                 )}
                                 <button
                                     type="button"
@@ -416,8 +607,10 @@ const ProfileSetup = () => {
                                         if (!window.confirm("Delete photo?")) return;
                                         try {
                                             await api.delete(`/photos/${photo.id}/`);
-                                            await fetchProfile();
-                                            window.dispatchEvent(new Event('profile-updated'));
+                                            const refreshed = await fetchProfile({ preserveForm: true });
+                                            window.dispatchEvent(new CustomEvent('profile-updated', {
+                                                detail: { is_profile_complete: Boolean(refreshed?.is_profile_complete) }
+                                            }));
                                             toast.success("Photo removed");
                                         } catch (err) {
                                             toast.error("Failed to delete photo");
@@ -430,7 +623,8 @@ const ProfileSetup = () => {
                                     <X size={12} strokeWidth={3} />
                                 </button>
                             </div>
-                        ))}
+                        );
+                        })}
                     </div>
                 </section>
 
@@ -444,9 +638,13 @@ const ProfileSetup = () => {
 
                         <div className="space-y-4">
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Display Name</label>
+                                <label htmlFor="profile-first-name" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">
+                                    Display Name <span className="text-rose-500">*</span>
+                                </label>
                                 <input
+                                    id="profile-first-name"
                                     type="text"
+                                    maxLength={50}
                                     className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 transition-all placeholder:font-normal"
                                     placeholder="Your Name"
                                     value={profile.first_name}
@@ -456,12 +654,16 @@ const ProfileSetup = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="relative">
-                                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Gender</label>
+                                    <label htmlFor="profile-gender" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">
+                                        Gender <span className="text-rose-500">*</span>
+                                    </label>
                                     <select
+                                        id="profile-gender"
                                         className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 appearance-none"
-                                        value={profile.gender || 'male'}
+                                        value={profile.gender || ''}
                                         onChange={(e) => setProfile({ ...profile, gender: e.target.value })}
                                     >
+                                        <option value="" disabled>Select Gender</option>
                                         <option value="male">Male</option>
                                         <option value="female">Female</option>
                                         <option value="other">Other</option>
@@ -470,12 +672,16 @@ const ProfileSetup = () => {
                                 </div>
 
                                 <div className="relative">
-                                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Looking For</label>
+                                    <label htmlFor="profile-interested-in" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">
+                                        Looking For <span className="text-rose-500">*</span>
+                                    </label>
                                     <select
+                                        id="profile-interested-in"
                                         className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 appearance-none"
-                                        value={profile.interested_in || 'female'}
+                                        value={profile.interested_in || ''}
                                         onChange={(e) => setProfile({ ...profile, interested_in: e.target.value })}
                                     >
+                                        <option value="" disabled>Select Preference</option>
                                         <option value="female">Women</option>
                                         <option value="male">Men</option>
                                         <option value="all">Everyone</option>
@@ -485,9 +691,13 @@ const ProfileSetup = () => {
                             </div>
 
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Birthday</label>
+                                <label htmlFor="profile-dob" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">
+                                    Birthday (18+) <span className="text-rose-500">*</span>
+                                </label>
                                 <input
+                                    id="profile-dob"
                                     type="date"
+                                    max={max18Dob}
                                     className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20"
                                     value={profile.dob}
                                     onChange={(e) => setProfile({ ...profile, dob: e.target.value })}
@@ -495,8 +705,9 @@ const ProfileSetup = () => {
                             </div>
 
                             <div className="relative">
-                                <label className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Location (District)</label>
+                                <label htmlFor="profile-district" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Location (District)</label>
                                 <select
+                                    id="profile-district"
                                     className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 appearance-none capitalize"
                                     value={profile.district}
                                     onChange={(e) => setProfile({ ...profile, district: e.target.value })}
@@ -513,9 +724,13 @@ const ProfileSetup = () => {
                             </div>
 
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Height (cm)</label>
+                                <label htmlFor="profile-height" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Height (cm)</label>
                                 <input
+                                    id="profile-height"
                                     type="number"
+                                    min={100}
+                                    max={250}
+                                    inputMode="numeric"
                                     placeholder="e.g. 175"
                                     className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 placeholder:font-normal"
                                     value={profile.height_cm || ''}
@@ -622,6 +837,13 @@ const ProfileSetup = () => {
                                 <span className="text-xs font-bold text-slate-400 uppercase">Premium Users Only</span>
                             </p>
 
+                            {profile.verification_status === 'rejected' && (
+                                <div className="mb-4 bg-red-50 border border-red-200 text-red-700 p-3.5 rounded-xl flex items-start gap-2.5 text-xs font-medium">
+                                    <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                                    <span>Your previous verification photo could not be approved. Please retake a clear selfie waving &quot;Hi&quot;.</span>
+                                </div>
+                            )}
+
                             {profile.is_premium ? (
                                 <div className="flex flex-col gap-4">
                                     {/* Camera Interface */}
@@ -635,10 +857,10 @@ const ProfileSetup = () => {
                                             </div>
 
                                             <div className="absolute bottom-4 flex gap-4 z-20">
-                                                <button onClick={stopCamera} className="p-3 bg-white/20 backdrop-blur-md rounded-full text-white">
+                                                <button type="button" onClick={stopCamera} aria-label="Close camera" className="p-3 bg-white/20 backdrop-blur-md rounded-full text-white">
                                                     <X size={24} />
                                                 </button>
-                                                <button onClick={capturePhoto} className="p-4 bg-white rounded-full text-brand-primary shadow-lg border-4 border-white/50">
+                                                <button type="button" onClick={capturePhoto} aria-label="Capture selfie" className="p-4 bg-white rounded-full text-brand-primary shadow-lg border-4 border-white/50">
                                                     <Camera size={32} />
                                                 </button>
                                             </div>
@@ -650,16 +872,17 @@ const ProfileSetup = () => {
                                                 {capturedPreviewUrl && <img src={capturedPreviewUrl} className="w-full h-full object-cover" alt="Preview" />}
                                             </div>
                                             <div className="flex gap-2">
-                                                <button onClick={retakePhoto} className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl">
+                                                <button type="button" onClick={retakePhoto} className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl">
                                                     Retake
                                                 </button>
-                                                <button onClick={submitVerification} className="flex-1 py-3 bg-blue-500 text-white font-bold rounded-xl shadow-lg shadow-blue-200">
+                                                <button type="button" onClick={submitVerification} className="flex-1 py-3 bg-blue-500 text-white font-bold rounded-xl shadow-lg shadow-blue-200">
                                                     Submit
                                                 </button>
                                             </div>
                                         </div>
                                     ) : (
                                         <button
+                                            type="button"
                                             onClick={startCamera}
                                             className="w-full py-4 border-2 border-dashed border-blue-300 bg-blue-50 rounded-xl text-blue-600 font-bold flex flex-col items-center gap-2 hover:bg-blue-100 transition-colors"
                                         >
@@ -670,6 +893,11 @@ const ProfileSetup = () => {
                                             <span className="text-xs font-normal opacity-70">Live camera only</span>
                                         </button>
                                     )}
+                                </div>
+                            ) : isOnboarding ? (
+                                <div className="w-full py-3 px-4 bg-slate-100 text-slate-500 font-semibold text-center text-xs rounded-xl flex items-center justify-center gap-1.5">
+                                    <Lock size={14} aria-hidden="true" />
+                                    Finish your profile setup first to unlock Premium &amp; Verification
                                 </div>
                             ) : (
                                 <Link to="/subscription" className="block w-full py-3 bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold text-center rounded-xl shadow-lg shadow-orange-200">
@@ -682,18 +910,53 @@ const ProfileSetup = () => {
 
                 {/* Bio Section */}
                 <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
-                    <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                        About You
-                    </h2>
+                    <div className="flex items-center justify-between mb-4">
+                        <label htmlFor="profile-bio" className="text-sm font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                            About You
+                        </label>
+                        <span className="text-[11px] font-semibold text-slate-400">{(profile.bio || '').length}/500</span>
+                    </div>
                     <textarea
+                        id="profile-bio"
                         rows="4"
+                        maxLength={500}
                         className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 border-none outline-none focus:ring-2 focus:ring-brand-primary/20 text-[15px] leading-relaxed"
                         placeholder="Write something interesting about yourself..."
                         value={profile.bio}
                         onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
                     ></textarea>
                 </section>
+
+                {/* Interests Section */}
+                {availableInterests.length > 0 && (
+                    <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
+                        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            Interests
+                        </h2>
+                        <div className="flex flex-wrap gap-2">
+                            {availableInterests.map(item => {
+                                const selected = Array.isArray(profile.interest_ids) && profile.interest_ids.includes(item.id);
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        aria-pressed={selected}
+                                        onClick={() => toggleInterest(item.id)}
+                                        className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all active:scale-95 ${
+                                            selected
+                                                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                                                : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                                        }`}
+                                    >
+                                        {item.name}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
+                )}
 
                 {/* Intent Section */}
                 <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
@@ -702,29 +965,48 @@ const ProfileSetup = () => {
                         Relationship Goals <span className="text-rose-500">*</span>
                     </h2>
                     <div className="flex flex-wrap gap-2.5">
-                        {['Marriage', 'Serious Dating', 'Friendship', 'Situationship', 'Casual'].map(intent => (
+                        {['Marriage', 'Serious Dating', 'Friendship', 'Situationship', 'Casual'].map(intent => {
+                            const selected = profile.relationship_intents && profile.relationship_intents.includes(intent);
+                            return (
                             <button
                                 key={intent}
+                                type="button"
+                                aria-pressed={selected}
                                 onClick={() => toggleIntent(intent)}
-                                className={`px-5 py-3 rounded-xl text-sm font-bold border transition-all active:scale-95 touch-manipulation shadow-sm ${profile.relationship_intents && profile.relationship_intents.includes(intent)
+                                className={`px-5 py-3 rounded-xl text-sm font-bold border transition-all active:scale-95 touch-manipulation shadow-sm ${selected
                                     ? 'bg-gradient-to-br from-rose-500 to-red-500 border-transparent text-white shadow-rose-200 shadow-md'
                                     : 'bg-white border-slate-200 text-slate-600 hover:border-rose-200'
                                     }`}
                             >
                                 {intent}
                             </button>
-                        ))}
+                        );
+                        })}
                     </div>
                 </section>
 
                 <div className="pt-4 space-y-4">
                     <button
+                        type="button"
                         onClick={handleSave}
                         disabled={saving}
                         className="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-xl shadow-slate-200 flex items-center justify-center gap-2 active:scale-95 transition-all text-lg disabled:opacity-60"
                     >
                         <Save size={20} strokeWidth={2.5} />
-                        {saving ? 'Saving...' : 'Save Changes'}
+                        {saving
+                            ? 'Saving...'
+                            : isOnboarding
+                                ? (hasPhoto ? 'Save & Unlock Twingle' : 'Save Profile Details')
+                                : 'Save Changes'}
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleDeleteAccount}
+                        className="w-full py-3 rounded-2xl border border-red-200 bg-red-50/70 text-red-600 font-bold text-sm hover:bg-red-100/80 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+                    >
+                        <Trash2 size={16} aria-hidden="true" />
+                        Delete Account Permanently
                     </button>
 
                     <Link to="/terms" className="block text-center text-xs text-slate-400 font-semibold hover:text-slate-600 py-2">

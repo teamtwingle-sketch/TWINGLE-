@@ -2,11 +2,12 @@ from rest_framework import generics, permissions
 from rest_framework.exceptions import ValidationError
 from .models import Report, Block
 from .serializers import ReportSerializer, BlockSerializer
+from profiles.permissions import IsProfileComplete
 
 class ReportCreateView(generics.CreateAPIView):
     queryset = Report.objects.all()
     serializer_class = ReportSerializer
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def perform_create(self, serializer):
         reported_user = serializer.validated_data['reported_user']
@@ -30,4 +31,4 @@ class ReportCreateView(generics.CreateAPIView):
 class BlockCreateView(generics.CreateAPIView):
     queryset = Block.objects.all()
     serializer_class = BlockSerializer
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)

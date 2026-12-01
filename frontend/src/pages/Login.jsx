@@ -19,12 +19,14 @@ const Login = () => {
         setSubmitting(true);
         try {
             const res = await api.post('/auth/login/', { email: email.trim(), password });
+            const isComplete = Boolean(res.data.is_profile_complete);
             localStorage.setItem('token', res.data.access);
             localStorage.setItem('refresh', res.data.refresh);
             localStorage.setItem('user_id', res.data.user_id);
             localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
-            toast.success('Welcome back!');
-            window.location.href = '/';
+            localStorage.setItem('profile_complete', String(isComplete));
+            toast.success(isComplete ? 'Welcome back!' : 'Please finish your profile setup first!');
+            window.location.href = isComplete ? '/' : '/profile-setup';
         } catch (err) {
             const msg = err.response?.data?.detail || err.response?.data?.error || 'Invalid credentials';
             toast.error(Array.isArray(msg) ? msg.join(', ') : msg);
@@ -102,12 +104,14 @@ const Login = () => {
                             onSuccess={async (credentialResponse) => {
                                 try {
                                     const res = await api.post('/auth/google/', { token: credentialResponse.credential });
+                                    const isComplete = Boolean(res.data.is_profile_complete);
                                     localStorage.setItem('token', res.data.access);
                                     localStorage.setItem('refresh', res.data.refresh);
                                     localStorage.setItem('user_id', res.data.user_id);
                                     localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
-                                    toast.success('Welcome!');
-                                    window.location.href = '/';
+                                    localStorage.setItem('profile_complete', String(isComplete));
+                                    toast.success(isComplete ? 'Welcome!' : 'Welcome to Twingle! Complete your profile setup first.');
+                                    window.location.href = isComplete ? '/' : '/profile-setup';
                                 } catch (err) {
                                     console.error(err);
                                     toast.error(err.response?.data?.error || err.response?.data?.detail || 'Google Login Failed');

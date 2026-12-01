@@ -33,8 +33,9 @@ const Register = () => {
             localStorage.setItem('refresh', loginRes.data.refresh);
             localStorage.setItem('user_id', loginRes.data.user_id);
             localStorage.setItem('is_staff', String(Boolean(loginRes.data.is_staff)));
+            localStorage.setItem('profile_complete', 'false');
 
-            toast.success('Welcome to Twingle!');
+            toast.success('Welcome to Twingle! Complete your profile setup first.');
             window.location.href = '/profile-setup';
         } catch (err) {
             console.error(err);
@@ -147,12 +148,14 @@ const Register = () => {
                             onSuccess={async (credentialResponse) => {
                                 try {
                                     const res = await api.post('/auth/google/', { token: credentialResponse.credential });
+                                    const isComplete = Boolean(res.data.is_profile_complete);
                                     localStorage.setItem('token', res.data.access);
                                     localStorage.setItem('refresh', res.data.refresh);
                                     localStorage.setItem('user_id', res.data.user_id);
                                     localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
-                                    toast.success('Welcome!');
-                                    window.location.href = '/profile-setup';
+                                    localStorage.setItem('profile_complete', String(isComplete));
+                                    toast.success(isComplete ? 'Welcome back!' : 'Welcome to Twingle! Complete your profile setup first.');
+                                    window.location.href = isComplete ? '/' : '/profile-setup';
                                 } catch (err) {
                                     console.error(err);
                                     toast.error(err.response?.data?.error || err.response?.data?.detail || 'Google Sign-Up Failed');

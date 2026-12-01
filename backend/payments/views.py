@@ -6,6 +6,7 @@ from rest_framework import generics, permissions, status, views
 from rest_framework.response import Response
 from .models import PaymentRequest, SubscriptionPlan, CouponCode
 from .serializers import PaymentRequestSerializer, SubscriptionPlanSerializer
+from profiles.permissions import IsProfileComplete
 
 # Cache / load coupon codes from coupons.txt
 COUPON_FILE = os.path.join(os.path.dirname(__file__), 'coupons.txt')
@@ -24,11 +25,11 @@ def get_valid_coupons():
 class SubscriptionPlanListView(generics.ListAPIView):
     queryset = SubscriptionPlan.objects.all().order_by('duration_days', 'id')
     serializer_class = SubscriptionPlanSerializer
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
 class PaymentRequestCreateView(generics.CreateAPIView):
     serializer_class = PaymentRequestSerializer
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -54,7 +55,7 @@ class PaymentRequestCreateView(generics.CreateAPIView):
         serializer.save(user=user, status='pending')
 
 class MyPaymentStatusView(views.APIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def get(self, request):
         user = request.user
@@ -80,7 +81,7 @@ class MyPaymentStatusView(views.APIView):
         return Response(current_status)
 
 class RedeemCouponView(views.APIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def post(self, request):
         code = str(request.data.get('code', '')).strip()

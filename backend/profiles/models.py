@@ -87,6 +87,27 @@ class Profile(models.Model):
     def __str__(self):
         return f"{self.first_name} ({self.user.email})"
 
+    @property
+    def missing_required_fields(self):
+        missing = []
+        if not (self.first_name and self.first_name.strip()):
+            missing.append('first_name')
+        if not self.dob:
+            missing.append('dob')
+        if not self.gender:
+            missing.append('gender')
+        if not self.interested_in:
+            missing.append('interested_in')
+        if not self.relationship_intents or len(self.relationship_intents) == 0:
+            missing.append('relationship_intents')
+        if not self.user.photos.exists():
+            missing.append('photos')
+        return missing
+
+    @property
+    def is_complete(self):
+        return len(self.missing_required_fields) == 0
+
     def save(self, *args, **kwargs):
         if self.dob:
             today = date.today()

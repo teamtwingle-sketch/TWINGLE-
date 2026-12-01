@@ -50,7 +50,7 @@ class GoogleLoginView(views.APIView):
                  raise ValueError('Could not verify audience.')
 
             email = idinfo['email']
-            first_name = idinfo.get('given_name', 'User')
+            first_name = (idinfo.get('given_name') or '').strip()
 
             user, created = User.objects.get_or_create(email=email)
             if created:
@@ -61,12 +61,15 @@ class GoogleLoginView(views.APIView):
             if user.status in ('perm_banned', 'temp_banned'):
                 return Response({'error': 'Your account has been suspended.'}, status=403)
 
+            is_profile_complete = bool(user.is_staff or user.is_superuser)
             try:
                 from profiles.models import Profile
                 profile, _ = Profile.objects.get_or_create(user=user)
                 if not profile.first_name and first_name:
                     profile.first_name = first_name
                     profile.save()
+                if not is_profile_complete:
+                    is_profile_complete = profile.is_complete
             except Exception:
                 pass
 
@@ -76,7 +79,8 @@ class GoogleLoginView(views.APIView):
                 'access': str(refresh.access_token),
                 'user_id': user.id,
                 'is_staff': user.is_staff,
-                'is_superuser': user.is_superuser
+                'is_superuser': user.is_superuser,
+                'is_profile_complete': is_profile_complete,
             })
         except ValueError:
             return Response({'error': 'Invalid token'}, status=400)
@@ -299,7 +303,9 @@ class RequestVerificationView(views.APIView):
         profile, _ = Profile.objects.get_or_create(user=user)
         
         if profile.verification_status == 'verified':
-             return Response({"error": "Already verified"}, status=400)
+            return Response({"error": "Already verified"}, status=400)
+        if profile.verification_status == 'pending':
+            return Response({"error": "Verification request already pending"}, status=400)
              
         image = request.FILES.get('image')
         if not image:

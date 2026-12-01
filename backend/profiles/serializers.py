@@ -30,6 +30,18 @@ class ProfileSerializer(serializers.ModelSerializer):
     explore_swipes_today = serializers.IntegerField(source='user.effective_explore_swipes_today', read_only=True)
     explore_daily_swipe_limit = serializers.IntegerField(source='user.effective_explore_daily_swipe_limit', read_only=True)
     explore_swipe_limit_reached = serializers.BooleanField(source='user.is_explore_swipe_limit_reached', read_only=True)
+    is_profile_complete = serializers.SerializerMethodField()
+    missing_profile_fields = serializers.SerializerMethodField()
+
+    def get_is_profile_complete(self, obj):
+        if obj.user.is_staff or obj.user.is_superuser:
+            return True
+        return obj.is_complete
+
+    def get_missing_profile_fields(self, obj):
+        if obj.user.is_staff or obj.user.is_superuser:
+            return []
+        return obj.missing_required_fields
 
     def get_photos(self, obj):
         qs = obj.user.photos.order_by('-is_primary', 'id')
@@ -37,12 +49,22 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     def validate_dob(self, value):
         from datetime import date
+        if value is None:
+            return value
         today = date.today()
         # Calculate age
         age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
         if age < 18:
-             raise serializers.ValidationError("You must be at least 18 years old.")
+            raise serializers.ValidationError("You must be at least 18 years old.")
         return value
+
+    def validate_height_cm(self, value):
+        if value is not None and (value < 100 or value > 250):
+            raise serializers.ValidationError("Height must be between 100 and 250 cm.")
+        return value
+
+    def validate_first_name(self, value):
+        return (value or '').strip()
 
     class Meta:
         model = Profile
@@ -52,6 +74,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             'interests', 'interest_ids', 'photos', 'is_premium', 'premium_expiry', 'is_staff',
             'swipes_today', 'daily_swipe_limit', 'swipe_limit_reached',
             'explore_swipes_today', 'explore_daily_swipe_limit', 'explore_swipe_limit_reached',
+            'is_profile_complete', 'missing_profile_fields',
             'is_verified', 'verification_status', 'verification_image'
         )
         read_only_fields = ('age',)

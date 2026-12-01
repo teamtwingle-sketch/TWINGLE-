@@ -3,6 +3,7 @@ from datetime import date
 from django.db.models import Q
 from rest_framework import generics, permissions, response, status, viewsets
 from .models import Profile, Interest, UserPhoto
+from .permissions import IsProfileComplete
 from .serializers import ProfileSerializer, InterestSerializer, UserPhotoSerializer, PublicProfileSerializer
 
 class ProfileDetailView(generics.RetrieveUpdateAPIView):
@@ -32,7 +33,7 @@ class ProfileDetailView(generics.RetrieveUpdateAPIView):
 class PublicProfileDetailView(generics.RetrieveAPIView):
     queryset = Profile.objects.all()
     serializer_class = PublicProfileSerializer
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
     lookup_field = 'user_id'
 
     def retrieve(self, request, *args, **kwargs):
@@ -60,7 +61,7 @@ class PublicProfileDetailView(generics.RetrieveAPIView):
         return response.Response(serializer.data)
 
 class InterestListView(generics.ListAPIView):
-    queryset = Interest.objects.all()
+    queryset = Interest.objects.all().order_by('name')
     serializer_class = InterestSerializer
     permission_classes = (permissions.IsAuthenticated,)
 
@@ -72,7 +73,20 @@ class UserPhotoViewSet(viewsets.ModelViewSet):
         return UserPhoto.objects.filter(user=self.request.user).order_by('-is_primary', 'id')
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        make_primary = bool(serializer.validated_data.get('is_primary'))
+        has_primary = UserPhoto.objects.filter(user=self.request.user, is_primary=True).exists()
+        if make_primary or not has_primary:
+            UserPhoto.objects.filter(user=self.request.user, is_primary=True).update(is_primary=False)
+            serializer.save(user=self.request.user, is_primary=True)
+        else:
+            serializer.save(user=self.request.user)
+
+    def perform_update(self, serializer):
+        if serializer.validated_data.get('is_primary'):
+            UserPhoto.objects.filter(user=self.request.user, is_primary=True).exclude(
+                pk=serializer.instance.pk
+            ).update(is_primary=False)
+        serializer.save()
 
     def perform_destroy(self, instance):
         was_primary = instance.is_primary

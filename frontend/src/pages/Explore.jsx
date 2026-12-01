@@ -71,6 +71,13 @@ const Explore = ({ onMatch: propOnMatch }) => {
             try {
                 const res = await api.get('/profile/');
                 const p = res.data;
+                if (p?.is_profile_complete === false) {
+                    localStorage.setItem('profile_complete', 'false');
+                    setLoading(false);
+                    toast.warning('Please complete your profile setup first!', { toastId: 'onboarding-lock-notice' });
+                    navigate('/profile-setup', { replace: true });
+                    return;
+                }
                 setIsPremium(Boolean(p?.is_premium));
                 if (p?.explore_daily_swipe_limit) {
                     setDailySwipeLimit(p.explore_daily_swipe_limit);

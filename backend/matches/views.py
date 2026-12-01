@@ -2,6 +2,7 @@
 from rest_framework import views, response, status, permissions, generics
 from .models import Swipe, Match
 from profiles.models import Profile, StoredMedia
+from profiles.permissions import IsProfileComplete
 from profiles.demo_users import ensure_demo_users, ensure_demo_photo_files, is_demo_user, DEMO_EMAIL_SET
 from reports.models import Block
 from django.conf import settings
@@ -124,7 +125,7 @@ def _build_card_dict(c, profile, my_intents, my_interests, media_root, stored_pa
 
 
 class DiscoveryView(views.APIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def get(self, request):
         user = request.user
@@ -197,7 +198,7 @@ class DiscoveryView(views.APIView):
 
 class ExploreUsersView(views.APIView):
     """Randomized all-profiles swipe feed with subscription-gated Female/Male gender filtering."""
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def get(self, request):
         user = request.user
@@ -255,7 +256,7 @@ class ExploreUsersView(views.APIView):
         return resp
 
 class MatchListView(generics.ListAPIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
     
     def get(self, request):
         ensure_demo_photo_files()
@@ -285,7 +286,7 @@ class MatchListView(generics.ListAPIView):
         return response.Response(results)
 
 class SentLikesView(generics.ListAPIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def get(self, request):
         ensure_demo_photo_files()
@@ -327,7 +328,7 @@ class SentLikesView(generics.ListAPIView):
         return response.Response(results)
 
 class ReceivedLikesView(generics.ListAPIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def get(self, request):
         ensure_demo_photo_files()
@@ -367,7 +368,7 @@ class ReceivedLikesView(generics.ListAPIView):
         })
 
 class SwipeView(views.APIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def post(self, request):
         target_id = request.data.get('target_id')
@@ -512,7 +513,7 @@ class SwipeView(views.APIView):
         })
 
 class UndoSwipeView(views.APIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, IsProfileComplete)
 
     def post(self, request):
         user = request.user
