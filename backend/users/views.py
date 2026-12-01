@@ -290,6 +290,14 @@ class AdminStatsView(views.APIView):
             "gender_split": {"male": males, "female": females}
         })
 
+
+class AdminServerHealthView(views.APIView):
+    permission_classes = [permissions.IsAuthenticated, IsAdminUser]
+
+    def get(self, request):
+        from .server_metrics import collect_server_health
+        return Response(collect_server_health())
+
 class RequestVerificationView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
     

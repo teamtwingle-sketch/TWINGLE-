@@ -1,7 +1,7 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import api, { getMediaUrl } from '../api/client';
-import { LayoutDashboard, Users, AlertTriangle, CreditCard, Check, X, Ban, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, Users, AlertTriangle, CreditCard, Check, X, Ban, ShieldAlert, Server, Database, HardDrive, Gauge, Cpu, RefreshCw, Activity } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 const AdminDashboard = () => {
@@ -10,18 +10,47 @@ const AdminDashboard = () => {
     const [users, setUsers] = useState([]);
     const [reports, setReports] = useState([]);
     const [payments, setPayments] = useState([]);
+    const [serverHealth, setServerHealth] = useState(null);
+    const [healthLoading, setHealthLoading] = useState(false);
+    const [healthError, setHealthError] = useState('');
+    const [autoRefreshHealth, setAutoRefreshHealth] = useState(true);
     const [loading, setLoading] = useState(true);
     const [accessDenied, setAccessDenied] = useState(false);
 
     const [verifications, setVerifications] = useState([]);
 
+    const fetchServerHealth = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setHealthLoading(true);
+        const start = performance.now();
+        try {
+            const res = await api.get('/admin/server-health/');
+            const rttMs = Math.round((performance.now() - start) * 10) / 10;
+            setServerHealth({ ...res.data, client_rtt_ms: rttMs });
+            setHealthError('');
+        } catch (err) {
+            setHealthError(err.response?.data?.detail || err.response?.data?.error || 'Could not fetch server health metrics.');
+        } finally {
+            if (!silent) setHealthLoading(false);
+        }
+    }, []);
+
     useEffect(() => {
         fetchStats();
+        if (activeTab === 'overview') fetchServerHealth({ silent: true });
         if (activeTab === 'users') fetchUsers();
         if (activeTab === 'reports') fetchReports();
         if (activeTab === 'payments') fetchPayments();
         if (activeTab === 'verifications') fetchVerifications();
-    }, [activeTab]);
+        if (activeTab === 'server') fetchServerHealth();
+    }, [activeTab, fetchServerHealth]);
+
+    useEffect(() => {
+        if (activeTab !== 'server' || !autoRefreshHealth) return;
+        const timer = setInterval(() => {
+            fetchServerHealth({ silent: true });
+        }, 10000);
+        return () => clearInterval(timer);
+    }, [activeTab, autoRefreshHealth, fetchServerHealth]);
 
     const fetchVerifications = async () => {
         try {
@@ -152,8 +181,9 @@ const AdminDashboard = () => {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-4 border-b mb-6 overflow-x-auto pb-2">
+            <div className="flex gap-3 border-b mb-6 overflow-x-auto pb-2">
                 <TabButton label="Overview" active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} icon={<LayoutDashboard size={18} />} />
+                <TabButton label="Server & DB" active={activeTab === 'server'} onClick={() => setActiveTab('server')} icon={<Server size={18} />} />
                 <TabButton label={`Verifications (${stats?.pending_verifications || 0})`} active={activeTab === 'verifications'} onClick={() => setActiveTab('verifications')} icon={<Check size={18} />} />
                 <TabButton label="Manage Users" active={activeTab === 'users'} onClick={() => setActiveTab('users')} icon={<Users size={18} />} />
                 <TabButton label={`Reports (${stats?.pending_reports || 0})`} active={activeTab === 'reports'} onClick={() => setActiveTab('reports')} icon={<AlertTriangle size={18} />} />
@@ -162,9 +192,57 @@ const AdminDashboard = () => {
 
             {/* Content */}
             {activeTab === 'overview' && (
-                <div className="bg-white p-8 rounded-2xl shadow text-center text-slate-500">
-                    Welcome to the Admin Control Center. Select a tab to manage resources.
+                <div className="space-y-4">
+                    <div className="bg-white p-8 rounded-2xl shadow text-center text-slate-500">
+                        Welcome to the Admin Control Center. Select a tab to manage resources.
+                    </div>
+                    {serverHealth && (
+                        <div className="bg-white p-5 rounded-2xl shadow flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="flex flex-wrap items-center gap-4 text-sm">
+                                <div className="flex items-center gap-2 font-bold text-slate-800">
+                                    <Server size={18} className="text-brand-primary" />
+                                    <span>{serverHealth.railway?.service_name || 'Backend'}</span>
+                                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-green-100 text-green-700 uppercase">
+                                        {serverHealth.railway?.environment_name}
+                                    </span>
+                                </div>
+                                <span className="text-slate-500">
+                                    API Ping: <strong className="text-slate-800">{serverHealth.client_rtt_ms} ms</strong>
+                                </span>
+                                <span className="text-slate-500">
+                                    DB Ping: <strong className="text-slate-800">{serverHealth.database?.ping_ms ?? '—'} ms</strong>
+                                </span>
+                                <span className="text-slate-500">
+                                    DB Size: <strong className="text-slate-800">{serverHealth.database?.size_mb ?? '—'} MB</strong>
+                                </span>
+                                <span className="text-slate-500">
+                                    RAM: <strong className="text-slate-800">
+                                        {serverHealth.resources?.memory_used_mb ?? '—'} MB
+                                        {serverHealth.resources?.memory_limit_mb ? ` / ${serverHealth.resources.memory_limit_mb} MB` : ''}
+                                    </strong>
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('server')}
+                                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 shrink-0"
+                            >
+                                View Server &amp; DB Details
+                            </button>
+                        </div>
+                    )}
                 </div>
+            )}
+
+            {activeTab === 'server' && (
+                <ServerHealthPanel
+                    health={serverHealth}
+                    loading={healthLoading}
+                    error={healthError}
+                    autoRefresh={autoRefreshHealth}
+                    onToggleAutoRefresh={() => setAutoRefreshHealth(v => !v)}
+                    onRefresh={() => fetchServerHealth()}
+                />
             )}
 
             {activeTab === 'verifications' && (
@@ -392,5 +470,321 @@ const Badge = ({ status }) => {
         </span>
     );
 };
+
+const formatUptime = (seconds) => {
+    if (typeof seconds !== 'number' || seconds < 0) return '—';
+    const d = Math.floor(seconds / 86400);
+    const h = Math.floor((seconds % 86400) / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${s}s`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
+};
+
+const getBarColor = (pct) => {
+    if (pct === null || pct === undefined) return 'bg-slate-400';
+    if (pct >= 85) return 'bg-red-500';
+    if (pct >= 70) return 'bg-amber-500';
+    return 'bg-emerald-500';
+};
+
+const LatencyBadge = ({ ms, fastLimit = 200, slowLimit = 600 }) => {
+    if (ms === null || ms === undefined) return null;
+    const isFast = ms <= fastLimit;
+    const isModerate = ms > fastLimit && ms <= slowLimit;
+    return (
+        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+            isFast ? 'bg-emerald-100 text-emerald-700' : isModerate ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
+        }`}>
+            {isFast ? 'Fast' : isModerate ? 'Moderate' : 'Slow'}
+        </span>
+    );
+};
+
+const UsageBar = ({ pct }) => {
+    if (pct === null || pct === undefined) return null;
+    const width = Math.min(100, Math.max(2, pct));
+    return (
+        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-2">
+            <div className={`h-full rounded-full transition-all ${getBarColor(pct)}`} style={{ width: `${width}%` }} />
+        </div>
+    );
+};
+
+const ServerHealthPanel = ({ health, loading, error, autoRefresh, onToggleAutoRefresh, onRefresh }) => {
+    if (loading && !health) {
+        return <div className="bg-white p-8 rounded-2xl shadow text-center text-slate-500">Measuring Railway &amp; PostgreSQL metrics...</div>;
+    }
+    if (error && !health) {
+        return (
+            <div className="bg-white p-8 rounded-2xl shadow text-center space-y-3">
+                <p className="text-red-500 font-semibold">{error}</p>
+                <button
+                    type="button"
+                    onClick={onRefresh}
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
+                >
+                    Retry
+                </button>
+            </div>
+        );
+    }
+    if (!health) return null;
+
+    const { speed, railway, runtime, resources, database, storage, traffic, record_counts } = health;
+    const disk = resources?.disk || {};
+    const topTables = Array.isArray(database?.top_tables) ? database.top_tables : [];
+
+    return (
+        <div className="space-y-6">
+            {/* Control Strip */}
+            <div className="bg-white p-4 rounded-2xl shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className={`px-2.5 py-1 rounded-full font-black uppercase ${
+                        railway?.is_railway ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-600'
+                    }`}>
+                        {railway?.is_railway ? 'Railway Hosted' : 'Local / Container'}
+                    </span>
+                    <span className="font-semibold text-slate-700">{railway?.service_name}</span>
+                    <span>•</span>
+                    <span className="capitalize">{railway?.environment_name}</span>
+                    {railway?.commit_sha && (
+                        <>
+                            <span>•</span>
+                            <code className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">{railway.commit_sha}</code>
+                        </>
+                    )}
+                    {health.checked_at && (
+                        <>
+                            <span>•</span>
+                            <span>Updated {new Date(health.checked_at).toLocaleTimeString()}</span>
+                        </>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        onClick={onToggleAutoRefresh}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                            autoRefresh ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'
+                        }`}
+                    >
+                        Auto-refresh: {autoRefresh ? 'ON (10s)' : 'OFF'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onRefresh}
+                        disabled={loading}
+                        className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 active:scale-95 transition-all flex items-center gap-1.5 disabled:opacity-60"
+                    >
+                        <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                        Speed Test
+                    </button>
+                </div>
+            </div>
+
+            {/* Top Capacity & Speed KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* API Speed */}
+                <div className="bg-white p-5 rounded-2xl shadow">
+                    <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase flex items-center gap-1.5">
+                            <Gauge size={14} className="text-blue-500" /> API Speed (RTT)
+                        </span>
+                        <LatencyBadge ms={health.client_rtt_ms} fastLimit={250} slowLimit={700} />
+                    </div>
+                    <div className="text-2xl font-black text-slate-900">{health.client_rtt_ms ?? '—'} ms</div>
+                    <div className="text-xs text-slate-500 mt-1">
+                        Server compute: <span className="font-semibold text-slate-700">{speed?.api_compute_ms ?? '—'} ms</span>
+                    </div>
+                </div>
+
+                {/* DB Latency & Connections */}
+                <div className="bg-white p-5 rounded-2xl shadow">
+                    <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase flex items-center gap-1.5">
+                            <Database size={14} className="text-indigo-500" /> DB Query Ping
+                        </span>
+                        <LatencyBadge ms={database?.ping_ms} fastLimit={25} slowLimit={100} />
+                    </div>
+                    <div className="text-2xl font-black text-slate-900">{database?.ping_ms ?? '—'} ms</div>
+                    <div className="text-xs text-slate-500 mt-1">
+                        {database?.max_connections ? (
+                            <>Connections: <span className="font-semibold text-slate-700">{database.total_connections ?? 0} / {database.max_connections}</span></>
+                        ) : (
+                            <span>{database?.version || database?.vendor}</span>
+                        )}
+                    </div>
+                </div>
+
+                {/* Container RAM */}
+                <div className="bg-white p-5 rounded-2xl shadow">
+                    <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase flex items-center gap-1.5">
+                            <Cpu size={14} className="text-amber-500" /> Container RAM
+                        </span>
+                        {resources?.memory_used_pct !== null && resources?.memory_used_pct !== undefined && (
+                            <span className="text-xs font-black text-slate-700">{resources.memory_used_pct}%</span>
+                        )}
+                    </div>
+                    <div className="text-2xl font-black text-slate-900">
+                        {resources?.memory_used_mb ?? '—'} MB
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1">
+                        {resources?.memory_limit_mb
+                            ? `Limit: ${resources.memory_limit_mb} MB`
+                            : `Process RSS: ${resources?.process_rss_mb ?? '—'} MB`}
+                    </div>
+                    <UsageBar pct={resources?.memory_used_pct} />
+                </div>
+
+                {/* Database Storage */}
+                <div className="bg-white p-5 rounded-2xl shadow">
+                    <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase flex items-center gap-1.5">
+                            <HardDrive size={14} className="text-rose-500" /> DB Storage
+                        </span>
+                        {database?.used_pct !== null && database?.used_pct !== undefined && (
+                            <span className="text-xs font-black text-slate-700">{database.used_pct}%</span>
+                        )}
+                    </div>
+                    <div className="text-2xl font-black text-slate-900">
+                        {database?.size_mb !== null && database?.size_mb !== undefined ? `${database.size_mb} MB` : '—'}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1">
+                        {database?.limit_mb
+                            ? `Limit: ${database.limit_mb} MB`
+                            : `Media DB backups: ${storage?.stored_media_db?.size_mb ?? 0} MB`}
+                    </div>
+                    <UsageBar pct={database?.used_pct} />
+                </div>
+            </div>
+
+            {/* Detailed Server Capacity + Database Storage Panels */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Left: Railway Server & Runtime Capacity */}
+                <div className="bg-white p-6 rounded-2xl shadow space-y-5">
+                    <h2 className="text-base font-black text-slate-800 flex items-center gap-2">
+                        <Activity size={18} className="text-brand-primary" /> Server Capacity &amp; Runtime
+                    </h2>
+
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                        <MetricTile label="CPU Cores" value={resources?.cpu_cores ?? '—'} />
+                        <MetricTile label="Container vCPU Limit" value={resources?.cpu_quota_vcpus ? `${resources.cpu_quota_vcpus} vCPU` : 'Unbounded / Host'} />
+                        <MetricTile label="Load Average (1m/5m/15m)" value={resources?.load_avg ? resources.load_avg.join(' / ') : '—'} />
+                        <MetricTile label="Process Uptime" value={formatUptime(runtime?.uptime_seconds)} />
+                        <MetricTile
+                            label="Container Disk Used"
+                            value={disk.used_gb !== null && disk.total_gb !== null ? `${disk.used_gb} / ${disk.total_gb} GB (${disk.used_pct}%)` : '—'}
+                        />
+                        <MetricTile label="Container Disk Free" value={disk.free_gb !== null ? `${disk.free_gb} GB` : '—'} />
+                        <MetricTile label="Python / Django" value={`${runtime?.python_version} / ${runtime?.django_version}`} />
+                        <MetricTile
+                            label="WebSocket Layer"
+                            value={runtime?.redis_configured ? `Redis (${runtime.channel_layer})` : `${runtime?.channel_layer} (Single worker)`}
+                        />
+                    </div>
+
+                    <div className="border-t pt-4">
+                        <h3 className="text-xs font-bold uppercase text-slate-400 mb-3">Live User Load &amp; Throughput</h3>
+                        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center">
+                            <MiniCounter label="Active 5m" value={traffic?.active_5m} highlight />
+                            <MiniCounter label="Active 1h" value={traffic?.active_1h} />
+                            <MiniCounter label="Active 24h" value={traffic?.active_24h} />
+                            <MiniCounter label="Swipes 24h" value={traffic?.swipes_24h} />
+                            <MiniCounter label="Msgs 24h" value={traffic?.messages_24h} />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Right: PostgreSQL & Media Storage Breakdown */}
+                <div className="bg-white p-6 rounded-2xl shadow space-y-5">
+                    <h2 className="text-base font-black text-slate-800 flex items-center gap-2">
+                        <Database size={18} className="text-indigo-500" /> PostgreSQL &amp; Media Storage
+                    </h2>
+
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                        <MetricTile label="Database Engine" value={database?.version || database?.vendor || '—'} />
+                        <MetricTile
+                            label="Active / Max Conn."
+                            value={database?.max_connections
+                                ? `${database.active_connections ?? 0} active (${database.total_connections ?? 0}/${database.max_connections})`
+                                : 'Single local file'}
+                        />
+                        <MetricTile
+                            label="Photos in DB (StoredMedia)"
+                            value={`${storage?.stored_media_db?.size_mb ?? 0} MB (${storage?.stored_media_db?.files ?? 0} files)`}
+                        />
+                        <MetricTile
+                            label="Media Folder on Disk"
+                            value={`${storage?.media_disk?.size_mb ?? 0} MB (${storage?.media_disk?.files ?? 0} files)`}
+                        />
+                    </div>
+
+                    {topTables.length > 0 ? (
+                        <div className="border-t pt-4">
+                            <h3 className="text-xs font-bold uppercase text-slate-400 mb-2">Largest PostgreSQL Tables</h3>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs">
+                                    <thead className="text-slate-400 uppercase border-b">
+                                        <tr>
+                                            <th className="py-2 pr-3">Table</th>
+                                            <th className="py-2 pr-3 text-right">Rows</th>
+                                            <th className="py-2 text-right">Size</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                        {topTables.map((t) => (
+                                            <tr key={t.table}>
+                                                <td className="py-2 pr-3 font-mono text-slate-700">{t.table}</td>
+                                                <td className="py-2 pr-3 text-right text-slate-600">{t.rows.toLocaleString()}</td>
+                                                <td className="py-2 text-right font-bold text-slate-800">
+                                                    {t.size_mb >= 1 ? `${t.size_mb} MB` : `${t.size_kb} KB`}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="border-t pt-4">
+                            <h3 className="text-xs font-bold uppercase text-slate-400 mb-3">Database Record Counts</h3>
+                            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 text-center">
+                                {Object.entries(record_counts || {}).map(([key, val]) => (
+                                    <MiniCounter key={key} label={key.replace('_', ' ')} value={val} />
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {!database?.limit_mb && (
+                        <p className="text-[11px] text-slate-400 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            Tip: Set <code className="text-slate-600 font-semibold">DB_STORAGE_LIMIT_MB</code> (and optionally{' '}
+                            <code className="text-slate-600 font-semibold">SERVER_RAM_LIMIT_MB</code>) in Railway Variables to track exact % against your billing plan limit.
+                        </p>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const MetricTile = ({ label, value }) => (
+    <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+        <div className="text-[11px] font-bold text-slate-400 uppercase">{label}</div>
+        <div className="font-bold text-slate-800 mt-0.5 break-words">{value}</div>
+    </div>
+);
+
+const MiniCounter = ({ label, value, highlight = false }) => (
+    <div className={`p-2.5 rounded-xl border ${highlight ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-100'}`}>
+        <div className={`text-lg font-black ${highlight ? 'text-emerald-700' : 'text-slate-800'}`}>{value ?? 0}</div>
+        <div className="text-[10px] font-bold text-slate-500 uppercase truncate">{label}</div>
+    </div>
+);
 
 export default AdminDashboard;
