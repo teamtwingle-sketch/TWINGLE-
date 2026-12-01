@@ -25,7 +25,7 @@ const Login = () => {
             localStorage.setItem('user_id', res.data.user_id);
             localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
             localStorage.setItem('profile_complete', String(isComplete));
-            toast.success(isComplete ? 'Welcome back!' : 'Please finish your profile setup first!');
+            toast.success(isComplete ? 'Welcome back!' : 'Please set up your profile first!');
             window.location.href = isComplete ? '/' : '/profile-setup';
         } catch (err) {
             const msg = err.response?.data?.detail || err.response?.data?.error || 'Invalid credentials';
@@ -110,7 +110,7 @@ const Login = () => {
                                     localStorage.setItem('user_id', res.data.user_id);
                                     localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
                                     localStorage.setItem('profile_complete', String(isComplete));
-                                    toast.success(isComplete ? 'Welcome!' : 'Welcome to Twingle! Complete your profile setup first.');
+                                    toast.success(isComplete ? 'Welcome!' : 'Please set up your profile first!');
                                     window.location.href = isComplete ? '/' : '/profile-setup';
                                 } catch (err) {
                                     console.error(err);

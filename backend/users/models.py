@@ -48,7 +48,7 @@ class User(AbstractUser):
 
     # Explore Daily Swipe Limits
     explore_swipes_today = models.IntegerField(default=0)
-    explore_daily_swipe_limit = models.IntegerField(default=17) # 17 (Normal), 60 (Gold), 1000000 (Platinum)
+    explore_daily_swipe_limit = models.IntegerField(default=22) # 22 (Normal), 60 (Gold), 1000000 (Platinum)
     last_explore_swipe_date = models.DateField(auto_now_add=True)
     
     # Back Swipe Limits
@@ -95,7 +95,7 @@ class User(AbstractUser):
             if (self.tier or '').lower() == 'platinum' or (self.daily_swipe_limit or 0) >= 100000:
                 return 1000000
             return max(self.explore_daily_swipe_limit or 60, self.daily_swipe_limit or 60, 60)
-        return 17
+        return 22
 
     @property
     def effective_explore_swipes_today(self):
@@ -110,7 +110,7 @@ class User(AbstractUser):
             if (self.tier or '').lower() == 'platinum' or (self.daily_swipe_limit or 0) >= 100000:
                 return False
             return self.effective_explore_swipes_today >= self.effective_explore_daily_swipe_limit
-        return self.effective_explore_swipes_today >= 17
+        return self.effective_explore_swipes_today >= 22
 
     @property
     def display_name(self):
@@ -146,7 +146,7 @@ class User(AbstractUser):
             self.tier = 'normal'
             self.daily_swipe_limit = 6
             self.daily_back_swipe_limit = 6
-            self.explore_daily_swipe_limit = 17
+            self.explore_daily_swipe_limit = 22
             self.save(update_fields=[
                 'is_premium',
                 'tier',

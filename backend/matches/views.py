@@ -401,7 +401,7 @@ class SwipeView(views.APIView):
         if source not in ('discovery', 'explore'):
             source = 'discovery'
 
-        # Check swipe limits (Discovery: 6, Explore: 17 on free tier)
+        # Check swipe limits (Discovery: 6, Explore: 22 on free tier)
         ensure_demo_photo_files()
         limit, limit_reached = _reset_and_check_swipe_limit(user, source=source)
 

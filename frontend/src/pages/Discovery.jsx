@@ -54,7 +54,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                 localStorage.setItem('profile_complete', 'false');
                 setProfileCompleted(false);
                 setLoading(false);
-                toast.warning("Please complete your profile setup first!", { toastId: 'onboarding-lock-notice' });
+                toast.info("Please set up your profile first!", { toastId: 'setup-profile-notice' });
                 navigate('/profile-setup', { replace: true });
                 return false;
             }

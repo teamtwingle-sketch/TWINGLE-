@@ -31,7 +31,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
     const [selectedUser, setSelectedUser] = useState(null);
     const [limitReached, setLimitReached] = useState(false);
     const [limitModalDismissed, setLimitModalDismissed] = useState(false);
-    const [dailySwipeLimit, setDailySwipeLimit] = useState(17);
+    const [dailySwipeLimit, setDailySwipeLimit] = useState(22);
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [requestedFilterLabel, setRequestedFilterLabel] = useState('Gender');
 
@@ -74,7 +74,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
                 if (p?.is_profile_complete === false) {
                     localStorage.setItem('profile_complete', 'false');
                     setLoading(false);
-                    toast.warning('Please complete your profile setup first!', { toastId: 'onboarding-lock-notice' });
+                    toast.info('Please set up your profile first!', { toastId: 'setup-profile-notice' });
                     navigate('/profile-setup', { replace: true });
                     return;
                 }

@@ -35,7 +35,7 @@ const Register = () => {
             localStorage.setItem('is_staff', String(Boolean(loginRes.data.is_staff)));
             localStorage.setItem('profile_complete', 'false');
 
-            toast.success('Welcome to Twingle! Complete your profile setup first.');
+            toast.success('Welcome to Twingle! Please set up your profile first.');
             window.location.href = '/profile-setup';
         } catch (err) {
             console.error(err);
@@ -154,7 +154,7 @@ const Register = () => {
                                     localStorage.setItem('user_id', res.data.user_id);
                                     localStorage.setItem('is_staff', String(Boolean(res.data.is_staff)));
                                     localStorage.setItem('profile_complete', String(isComplete));
-                                    toast.success(isComplete ? 'Welcome back!' : 'Welcome to Twingle! Complete your profile setup first.');
+                                    toast.success(isComplete ? 'Welcome back!' : 'Please set up your profile first!');
                                     window.location.href = isComplete ? '/' : '/profile-setup';
                                 } catch (err) {
                                     console.error(err);
