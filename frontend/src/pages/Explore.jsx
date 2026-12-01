@@ -278,28 +278,29 @@ const Explore = ({ onMatch: propOnMatch }) => {
                 </div>
 
                 {/* Gender Filters Under Swiping Card */}
-                <div className="shrink-0 flex justify-center py-1 z-10">
+                <div className="shrink-0 flex justify-center py-1.5 z-10">
                     <div
                         role="group"
                         aria-label="Filter Explore profiles by gender"
-                        className="inline-flex items-center p-1 bg-slate-100 rounded-2xl shadow-inner gap-1 border border-slate-200/70"
+                        className="inline-flex items-center p-1.5 bg-slate-100 rounded-2xl shadow-inner gap-1.5 border border-slate-200/70"
                     >
                         {FILTER_OPTIONS.map((opt) => {
                             const isActive = genderFilter === opt.key;
                             const locked = opt.requiresPremium && !isPremium;
+                            const sizeClass = opt.key === 'all' ? 'min-w-[70px] px-4' : 'min-w-[96px] px-5';
                             return (
                                 <button
                                     key={opt.key}
                                     type="button"
                                     aria-pressed={isActive}
                                     onClick={() => handleFilterSelect(opt)}
-                                    className={`min-w-[68px] min-h-[34px] px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95 ${
+                                    className={`${sizeClass} min-h-[40px] py-2 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 active:scale-95 ${
                                         isActive
                                             ? 'bg-white text-slate-900 shadow-xs'
                                             : 'text-slate-500 hover:text-slate-800'
                                     }`}
                                 >
-                                    {locked && <Lock size={11} className="text-rose-500 shrink-0" aria-hidden="true" />}
+                                    {locked && <Lock size={13} className="text-rose-500 shrink-0" aria-hidden="true" />}
                                     <span>{opt.label}</span>
                                 </button>
                             );

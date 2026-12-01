@@ -132,25 +132,28 @@ class _HubScreenState extends State<HubScreen> {
 
   Widget _buildFilterChip(String key, String label, {bool locked = false}) {
     final active = genderFilter == key;
+    final isGender = key == 'female' || key == 'male';
     return GestureDetector(
       onTap: () => _onSelectFilter(key),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        constraints: BoxConstraints(minWidth: isGender ? 92 : 68),
+        padding: EdgeInsets.symmetric(horizontal: isGender ? 18 : 14, vertical: 9),
         decoration: BoxDecoration(
           color: active ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (locked) ...[
-              const Icon(Icons.lock, size: 12, color: Colors.pink),
-              const SizedBox(width: 4),
+              const Icon(Icons.lock, size: 14, color: Colors.pink),
+              const SizedBox(width: 5),
             ],
             Text(
               label,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
                 color: active ? Colors.black : Colors.grey[600],
               ),
@@ -163,10 +166,10 @@ class _HubScreenState extends State<HubScreen> {
 
   Widget _buildFilterBar() {
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      padding: const EdgeInsets.only(top: 10, bottom: 6),
       child: Center(
         child: Container(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
             color: Colors.grey[200],
             borderRadius: BorderRadius.circular(18),
