@@ -35,7 +35,7 @@ class _LoginScreenState extends State<LoginScreen> {
       try {
         final GoogleSignIn googleSignIn = GoogleSignIn(
           scopes: ['email', 'profile', 'openid'],
-          // serverClientId: 'YOUR_WEB_CLIENT_ID', // Optional: if you need backend verification key
+          // serverClientId: '907842385473-m4o5usepc70enftf6heo2dmuctns2hdd.apps.googleusercontent.com',
         );
         final GoogleSignInAccount? account = await googleSignIn.signIn();
         

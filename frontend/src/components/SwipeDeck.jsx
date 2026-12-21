@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
-import { Heart, X, Undo, Zap, MapPin, Check, Instagram, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Heart, X, Undo, Zap, MapPin, Info, Check, Instagram, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getMediaUrl, DEFAULT_CARD_PLACEHOLDER } from '../api/client';
 
-export const SwipeCard = ({ user, onSwipe, onTap }) => {
+export const SwipeCard = ({ user, onSwipe, onTap, active }) => {
     const x = useMotionValue(0);
     const rotate = useTransform(x, [-200, 200], [-25, 25]);
     const opacity = useTransform(x, [-200, -150, 0, 150, 200], [0, 1, 1, 1, 0]);
@@ -48,9 +48,19 @@ export const SwipeCard = ({ user, onSwipe, onTap }) => {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onTap={handleTap}
-            className="absolute inset-0 m-auto w-full max-w-sm md:max-w-md h-full max-h-[70vh] md:max-h-[640px] cursor-grab active:cursor-grabbing pb-8 px-4"
+            inert={!active}
+            role="button"
+            tabIndex={0}
+            aria-label={`View ${user.first_name || 'profile'} details`}
+            onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleTap();
+                }
+            }}
+            className="absolute inset-0 m-auto w-full max-w-[430px] h-full max-h-[640px] cursor-grab active:cursor-grabbing rounded-3xl"
         >
-            <div className="relative w-full h-full bg-white rounded-[32px] overflow-hidden shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-white/50 ring-1 ring-slate-900/5">
+            <div className="relative w-full h-full bg-white rounded-3xl overflow-hidden shadow-[0_10px_26px_-10px_rgba(45,20,25,0.28)]">
                 <img
                     src={getMediaUrl(user.photos?.[0], DEFAULT_CARD_PLACEHOLDER)}
                     className="w-full h-full object-cover pointer-events-none"
@@ -71,19 +81,20 @@ export const SwipeCard = ({ user, onSwipe, onTap }) => {
                 </motion.div>
 
                 {/* Info */}
-                <div className="absolute bottom-0 left-0 right-0 p-8 pt-20 bg-gradient-to-t from-black via-black/50 to-transparent text-white pointer-events-none">
+                <div className="profile-summary absolute bottom-0 left-0 right-0 p-5 sm:p-7 pt-20 sm:pt-24 bg-gradient-to-t from-black/90 via-black/55 to-transparent text-white pointer-events-none">
                     <div className="flex items-center gap-2 mb-1">
-                        <h2 className="text-[32px] font-[900] tracking-tight">{user.first_name || 'Someone'}{user.age ? `, ${user.age}` : ''}</h2>
+                        <h2 className="text-[32px] font-bold leading-tight tracking-tight truncate">{user.first_name || 'Someone'}{user.age ? `, ${user.age}` : ''}</h2>
                         {user.is_verified && <div className="bg-blue-500 text-white rounded-full p-1 border-2 border-white shadow-sm"><Check size={12} strokeWidth={4} /></div>}
+                        <Info className="ml-auto shrink-0" size={24} aria-hidden="true" />
                     </div>
-                    <div className="flex items-center gap-1.5 text-slate-200 mt-1">
+                    <div className="flex items-center gap-1.5 text-white mt-2">
                         <div className="bg-black/30 backdrop-blur-md p-1 rounded-full text-white/90">
                             <MapPin size={14} />
                         </div>
                         <span className="text-[15px] font-medium capitalize">{user.district || 'Kerala'} district</span>
                     </div>
-                    <p className="mt-2 text-sm line-clamp-2 text-slate-300 italic">
-                        "{user.bio || 'Seeking a meaningful connection...'}"
+                    <p className="mt-3 text-[15px] line-clamp-2 text-white/95 break-words">
+                        {user.bio || 'Seeking a meaningful connection...'}
                     </p>
                 </div>
             </div>
@@ -94,10 +105,6 @@ export const SwipeCard = ({ user, onSwipe, onTap }) => {
 export const ProfileDetailsModal = ({ user, onClose }) => {
     const photos = Array.isArray(user?.photos) ? user.photos : [];
     const [photoIdx, setPhotoIdx] = useState(0);
-
-    useEffect(() => {
-        setPhotoIdx(0);
-    }, [user?.user_id, user?.id]);
 
     useEffect(() => {
         const handleEsc = (e) => {
@@ -117,19 +124,20 @@ export const ProfileDetailsModal = ({ user, onClose }) => {
             role="dialog"
             aria-modal="true"
             aria-label={`${user.first_name || 'User'} profile details`}
-            className="absolute inset-0 z-50 bg-white/95 backdrop-blur-xl p-6 overflow-y-auto"
+            className="absolute inset-0 z-50 bg-paper p-4 overflow-y-auto"
         >
             <div className="max-w-xl mx-auto relative pt-2">
                 <button
                     type="button"
                     onClick={onClose}
+                    autoFocus
                     aria-label="Close profile details"
                     className="sticky top-2 ml-auto z-20 flex items-center justify-center p-2.5 bg-white/90 hover:bg-slate-100 rounded-full text-slate-600 shadow-md border border-slate-200/70 transition-colors"
                 >
                     <X size={20} />
                 </button>
                 <div className="mt-2">
-                    <div className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden shadow-lg mb-6 bg-slate-100">
+                    <div className="relative w-full aspect-[3/4] max-h-[58dvh] rounded-2xl overflow-hidden shadow-lg mb-6 bg-slate-100">
                         {photos.length > 1 && (
                             <div className="absolute top-3 left-3 right-3 z-10 flex gap-1.5">
                                 {photos.map((_, idx) => (
@@ -184,7 +192,7 @@ export const ProfileDetailsModal = ({ user, onClose }) => {
                     <div className="mt-6">
                         <h3 className="font-bold text-slate-900 mb-2">About</h3>
                         <p className="text-slate-600 leading-relaxed text-lg italic">
-                            "{user.bio || 'Seeking a meaningful connection...'}"
+                            {user.bio || 'Seeking a meaningful connection...'}
                         </p>
                     </div>
 
@@ -338,7 +346,7 @@ export const OutOfSwipesView = ({ isOpen = true, onUpgrade, onClose, limit = 6, 
 
 export const LimitReachedNotice = ({ onUpgrade, onMatches, limit = 6, mode = 'discovery' }) => (
     <div className="text-center p-8 glass rounded-3xl max-w-sm">
-        <div className="text-brand-primary text-5xl mb-3">💖</div>
+        <Heart className="mx-auto text-brand-primary mb-3" size={34} />
         <h2 className="text-xl font-black text-slate-900">
             {mode === 'explore' ? 'Explore Swipe Limit Reached' : 'Daily Swipe Limit Reached'}
         </h2>
@@ -371,12 +379,12 @@ export const LimitReachedNotice = ({ onUpgrade, onMatches, limit = 6, mode = 'di
 
 export const SwipeControls = ({ onUndo, onDislike, onLike, onBoost }) => (
     <>
-        <div className="h-[90px] shrink-0 flex items-center justify-center gap-5 pt-2 w-full max-w-[360px] mx-auto select-none">
+        <div className="swipe-actions shrink-0 flex items-center justify-center gap-5 py-3 w-full max-w-[360px] mx-auto select-none">
             <button
                 type="button"
                 onClick={onUndo}
                 aria-label="Undo swipe"
-                className="w-12 h-12 flex items-center justify-center rounded-full bg-white shadow-[0_8px_20px_rgba(0,0,0,0.06)] text-yellow-500 active:scale-90 active:bg-yellow-50 transition-all active:shadow-sm"
+                className="w-12 h-12 flex items-center justify-center rounded-full bg-white shadow-[0_8px_20px_rgba(0,0,0,0.06)] text-amber-600 active:scale-90 active:bg-yellow-50 transition-all active:shadow-sm"
                 title="Undo (Z)"
             >
                 <Undo size={22} strokeWidth={2.5} />
@@ -385,19 +393,19 @@ export const SwipeControls = ({ onUndo, onDislike, onLike, onBoost }) => (
                 type="button"
                 onClick={onDislike}
                 aria-label="Nope"
-                className="w-[70px] h-[70px] flex items-center justify-center rounded-full border border-red-100 text-red-500 bg-white shadow-[0_10px_25px_rgba(239,68,68,0.15)] transform active:scale-90 active:bg-red-50 transition-all touch-manipulation"
+                className="w-16 h-16 flex items-center justify-center rounded-full border border-slate-200 text-slate-800 bg-white shadow-sm transform active:scale-90 active:bg-red-50 transition-all touch-manipulation"
                 title="Nope (←)"
             >
-                <X size={36} strokeWidth={3} />
+                <X size={30} strokeWidth={3} />
             </button>
             <button
                 type="button"
                 onClick={onLike}
                 aria-label="Like"
-                className="w-[70px] h-[70px] flex items-center justify-center rounded-full border border-green-100 text-green-500 bg-white shadow-[0_10px_25px_rgba(34,197,94,0.15)] transform active:scale-90 active:bg-green-50 transition-all touch-manipulation"
+                className="w-16 h-16 flex items-center justify-center rounded-full border border-brand-primary text-white bg-brand-primary shadow-lg shadow-rose-200 transform active:scale-90 active:bg-green-50 transition-all touch-manipulation"
                 title="Like (→)"
             >
-                <Heart size={36} fill="currentColor" />
+                <Heart size={30} fill="currentColor" />
             </button>
             <button
                 type="button"
@@ -410,7 +418,7 @@ export const SwipeControls = ({ onUndo, onDislike, onLike, onBoost }) => (
             </button>
         </div>
 
-        <div className="hidden md:flex items-center justify-center gap-6 text-[12px] text-slate-400 font-semibold mb-3 select-none">
+        <div className="hidden md:flex items-center justify-center gap-6 text-[13px] text-slate-500 font-semibold mb-1 select-none">
             <span className="flex items-center gap-1.5"><kbd className="px-2 py-0.5 bg-white shadow-xs border border-slate-200 rounded text-[10px] text-slate-600 font-mono">←</kbd> Pass</span>
             <span className="flex items-center gap-1.5"><kbd className="px-2 py-0.5 bg-white shadow-xs border border-slate-200 rounded text-[10px] text-slate-600 font-mono">Z</kbd> Undo</span>
             <span className="flex items-center gap-1.5"><kbd className="px-2 py-0.5 bg-white shadow-xs border border-slate-200 rounded text-[10px] text-slate-600 font-mono">→</kbd> Like</span>

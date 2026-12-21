@@ -4,7 +4,7 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#ec4899",
+  "theme_color": "#d9324c",
   "description": "Twingle is the No. 1 Mallu Dating App for Malayalis.",
   "icons": [
     {
@@ -20,7 +20,7 @@
       "purpose": "any maskable"
     },
     {
-      "src": "/favicon.svg",
+      "src": "/heart.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }

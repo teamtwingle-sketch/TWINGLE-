@@ -172,7 +172,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
 
     useEffect(() => {
         const handleKeyDown = (e) => {
-            if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.repeat || e.ctrlKey || e.metaKey) return;
             if (limitReached && !limitModalDismissed) return;
             if (showUpgradeModal) {
                 if (e.key === 'Escape') setShowUpgradeModal(false);
@@ -182,6 +182,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
                 if (e.key === 'Escape') setSelectedUser(null);
                 return;
             }
+            if (document.querySelector('[role="dialog"], .app-tools [aria-expanded="true"]')) return;
             if (e.key === 'ArrowLeft') {
                 handleButtonSwipe('dislike');
             } else if (e.key === 'ArrowRight') {
@@ -197,15 +198,15 @@ const Explore = ({ onMatch: propOnMatch }) => {
     const currentBatch = users.slice(currentIndex, currentIndex + 2).reverse();
 
     return (
-        <div className="flex-1 flex flex-col w-full h-full relative overflow-hidden">
+        <div className="swipe-view explore-view flex-1 flex flex-col w-full h-full relative overflow-hidden">
             {/* Top Explore Bar */}
-            <div className="px-4 md:px-8 py-2.5 bg-white/85 backdrop-blur-xl border-b border-slate-200/70 shrink-0 z-10">
+            <div className="explore-header px-4 md:px-8 py-2.5 bg-white/85 backdrop-blur-xl border-b border-slate-200/70 shrink-0 z-10">
                 <div className="max-w-4xl mx-auto flex items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2">
                         <Users size={20} className="text-brand-primary shrink-0" />
                         <div>
-                            <h1 className="text-base md:text-lg font-black text-slate-900 leading-tight">Explore All Profiles</h1>
-                            <p className="text-[11px] font-medium text-slate-500">Random profiles across Twingle</p>
+                            <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">Explore profiles</h1>
+                            <p className="text-xs font-medium text-slate-500">Random profiles across Twingle</p>
                         </div>
                     </div>
 
@@ -222,8 +223,8 @@ const Explore = ({ onMatch: propOnMatch }) => {
             </div>
 
             {/* Swipe Card Stack + Gender Filter Bar Under Card */}
-            <div className="flex-1 min-h-0 flex flex-col px-4 pt-2 pb-1 w-full relative overflow-hidden">
-                <div className="flex-1 min-h-0 relative w-full flex items-center justify-center my-1">
+            <div className="swipe-area flex-1 min-h-0 flex flex-col px-4 pt-2 pb-1 w-full relative overflow-hidden">
+                <div className="card-stack flex-1 min-h-0 relative w-full flex items-center justify-center my-1">
                     {loading ? (
                         <div className="flex items-center justify-center font-bold text-slate-400">
                             Shuffling profiles...
@@ -240,6 +241,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
                             {currentBatch.map((user) => (
                                 <SwipeCard
                                     key={user.user_id}
+                                    active={user === users[currentIndex]}
                                     user={user}
                                     onSwipe={handleSwipe}
                                     onTap={() => setSelectedUser(user)}
@@ -248,7 +250,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
                         </AnimatePresence>
                     ) : (
                         <div className="text-center p-8 glass rounded-3xl max-w-sm">
-                            <div className="text-brand-primary text-5xl mb-3">✨</div>
+                            <div className="text-brand-primary text-5xl mb-3"><Users size={40} className="mx-auto" /></div>
                             <h3 className="text-xl font-bold text-slate-900">No more profiles to explore</h3>
                             <p className="text-slate-500 mt-2 text-sm">
                                 {genderFilter === 'all'
@@ -278,7 +280,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
                 </div>
 
                 {/* Gender Filters Under Swiping Card */}
-                <div className="shrink-0 flex justify-center py-1.5 z-10">
+                <div className="gender-filters shrink-0 flex justify-center py-1.5 z-10">
                     <div
                         role="group"
                         aria-label="Filter Explore profiles by gender"
@@ -287,14 +289,14 @@ const Explore = ({ onMatch: propOnMatch }) => {
                         {FILTER_OPTIONS.map((opt) => {
                             const isActive = genderFilter === opt.key;
                             const locked = opt.requiresPremium && !isPremium;
-                            const sizeClass = opt.key === 'all' ? 'min-w-[70px] px-4' : 'min-w-[96px] px-5';
+                            const sizeClass = opt.key === 'all' ? 'px-4' : 'px-3 sm:px-5';
                             return (
                                 <button
                                     key={opt.key}
                                     type="button"
                                     aria-pressed={isActive}
                                     onClick={() => handleFilterSelect(opt)}
-                                    className={`${sizeClass} min-h-[40px] py-2 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 active:scale-95 ${
+                                    className={`${sizeClass} min-h-[40px] py-2 rounded-xl text-[13px] font-bold transition-all flex items-center justify-center gap-2 active:scale-95 ${
                                         isActive
                                             ? 'bg-white text-slate-900 shadow-xs'
                                             : 'text-slate-500 hover:text-slate-800'
@@ -330,7 +332,7 @@ const Explore = ({ onMatch: propOnMatch }) => {
             {/* Profile Details Modal */}
             <AnimatePresence>
                 {selectedUser && (
-                    <ProfileDetailsModal user={selectedUser} onClose={() => setSelectedUser(null)} />
+                    <ProfileDetailsModal key={selectedUser.user_id} user={selectedUser} onClose={() => setSelectedUser(null)} />
                 )}
             </AnimatePresence>
 
@@ -348,11 +350,13 @@ const Explore = ({ onMatch: propOnMatch }) => {
                             initial={{ scale: 0.92, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.92, opacity: 0 }}
+                            role="dialog" aria-modal="true" aria-label="Premium filters"
                             className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl relative text-center"
                             onClick={(e) => e.stopPropagation()}
                         >
                             <button
                                 onClick={() => setShowUpgradeModal(false)}
+                                aria-label="Close premium filters"
                                 className="absolute top-4 right-4 p-1.5 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200"
                             >
                                 <X size={16} />

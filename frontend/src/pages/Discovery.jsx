@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { MapPin } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import api from '../api/client';
@@ -18,13 +19,13 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const [users, setUsers] = useState([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [profileCompleted, setProfileCompleted] = useState(true);
     const [selectedUser, setSelectedUser] = useState(null);
     const [limitReached, setLimitReached] = useState(false);
     const [limitModalDismissed, setLimitModalDismissed] = useState(false);
     const [dailySwipeLimit, setDailySwipeLimit] = useState(6);
     const swipingLockRef = useRef(false);
-    const redirectTimerRef = useRef(null);
 
     useEffect(() => {
         const init = async () => {
@@ -34,9 +35,6 @@ const Discovery = ({ onMatch: propOnMatch }) => {
             }
         };
         init();
-        return () => {
-            if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
-        };
     }, []);
 
     const checkProfile = async () => {
@@ -59,12 +57,14 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                 return false;
             }
             return true;
-        } catch (err) {
+        } catch {
             return true;
         }
     };
 
     const fetchDiscovery = async () => {
+        setLoading(true);
+        setLoadError(false);
         try {
             const res = await api.get('/discovery/');
             const headerLimit = Number(res.headers?.['x-swipe-limit']);
@@ -79,8 +79,9 @@ const Discovery = ({ onMatch: propOnMatch }) => {
             }
             setUsers(res.data);
             setLoading(false);
-        } catch (err) {
-            console.error(err);
+        } catch {
+            setUsers([]);
+            setLoadError(true);
             setLoading(false);
         }
     };
@@ -153,12 +154,13 @@ const Discovery = ({ onMatch: propOnMatch }) => {
 
     useEffect(() => {
         const handleKeyDown = (e) => {
-            if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.repeat || e.ctrlKey || e.metaKey) return;
             if (limitReached && !limitModalDismissed) return;
             if (selectedUser) {
                 if (e.key === 'Escape') setSelectedUser(null);
                 return;
             }
+            if (document.querySelector('[role="dialog"], .app-tools [aria-expanded="true"]')) return;
             if (e.key === 'ArrowLeft') {
                 handleButtonSwipe('dislike');
             } else if (e.key === 'ArrowRight') {
@@ -177,10 +179,10 @@ const Discovery = ({ onMatch: propOnMatch }) => {
     const currentBatch = users.slice(currentIndex, currentIndex + 2).reverse();
 
     return (
-        <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 w-full h-full relative overflow-hidden">
+        <div className="swipe-view swipe-area flex-1 flex flex-col px-4 pt-4 pb-1 w-full h-full relative overflow-hidden">
             <h1 className="sr-only">Twingle - The No. 1 Mallu Dating App for Malayalis | Best Malayalam Dating Site</h1>
 
-            <div className="flex-1 min-h-0 relative w-full flex items-center justify-center my-2 sm:my-4">
+            <div className="card-stack flex-1 min-h-0 relative w-full flex items-center justify-center mb-1">
                 {limitReached ? (
                     <LimitReachedNotice
                         onUpgrade={() => navigate('/subscription')}
@@ -193,6 +195,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                         {currentBatch.map((user) => (
                             <SwipeCard
                                 key={user.user_id}
+                                active={user === users[currentIndex]}
                                 user={user}
                                 onSwipe={handleSwipe}
                                 onTap={() => setSelectedUser(user)}
@@ -201,9 +204,9 @@ const Discovery = ({ onMatch: propOnMatch }) => {
                     </AnimatePresence>
                 ) : (
                     <div className="text-center p-8 glass rounded-3xl">
-                        <div className="text-brand-primary text-6xl mb-4">📍</div>
-                        <h3 className="text-xl font-bold">No more profiles nearby</h3>
-                        <p className="text-slate-500 mt-2">Try expanding your radius or wait for new users.</p>
+                        <div className="text-brand-primary text-6xl mb-4"><MapPin size={42} className="mx-auto" /></div>
+                        <h3 className="text-xl font-bold">{loadError ? 'Could not load profiles' : 'No more profiles nearby'}</h3>
+                        <p className="text-slate-500 mt-2">{loadError ? 'Check your connection and try again.' : 'Try Explore or check back later for new profiles.'}</p>
                         <button
                             onClick={() => { setCurrentIndex(0); fetchDiscovery(); }}
                             className="mt-6 text-brand-primary font-bold hover:underline"
@@ -234,7 +237,7 @@ const Discovery = ({ onMatch: propOnMatch }) => {
 
             <AnimatePresence>
                 {selectedUser && (
-                    <ProfileDetailsModal user={selectedUser} onClose={() => setSelectedUser(null)} />
+                    <ProfileDetailsModal key={selectedUser.user_id} user={selectedUser} onClose={() => setSelectedUser(null)} />
                 )}
             </AnimatePresence>
         </div>

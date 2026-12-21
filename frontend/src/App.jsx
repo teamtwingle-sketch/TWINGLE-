@@ -1,5 +1,5 @@
-import { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Suspense, lazy, useLayoutEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import 'react-toastify/dist/ReactToastify.css';
 
 // Static Import (Critical for LCP on Landing and SEO Pages)
@@ -30,6 +30,21 @@ import { Terms, Privacy, Guidelines, Safety } from './pages/Legal';
 // Lazy Utility Components
 const GlobalToast = lazy(() => import('./components/GlobalToast'));
 const GoogleAuthWrapper = lazy(() => import('./components/GoogleAuthWrapper'));
+
+function RouteScroll() {
+  const { pathname, hash } = useLocation();
+  const navigation = useNavigationType();
+
+  useLayoutEffect(() => {
+    if (hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+    } else if (navigation !== 'POP') {
+      window.scrollTo(0, 0);
+      document.querySelector('.app-content')?.scrollTo(0, 0);
+    }
+  }, [pathname, hash, navigation]);
+  return null;
+}
 
 function App() {
   const token = localStorage.getItem('token');
@@ -93,6 +108,7 @@ function App() {
               <Route path="/admin-dashboard" element={<AdminDashboard />} />
             </Route>
           </Routes>
+          <RouteScroll />
           <GlobalToast />
         </Suspense>
       </div>

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { 
-  Sparkles, Shield, Heart, Zap, MapPin, 
+  Shield, Heart, Zap, MapPin,
   ChevronDown, ChevronUp
 } from 'lucide-react';
+import GuideHeader from '../components/GuideHeader';
 import SEOHead from '../components/SEOHead';
 import { PROGRAMMATIC_PAGES, KERALA_DISTRICTS } from '../data/seoPagesData';
 
@@ -35,44 +36,7 @@ const SeoLandingPage = ({ forcedSlug }) => {
         breadcrumbs={breadcrumbs}
       />
 
-      {/* Hero Section - Matching the clean, spacious original web app layout */}
-      <section className="relative min-h-[85vh] flex flex-col items-center justify-center text-center px-6 overflow-hidden gradient-bg text-white py-16">
-        <div className="z-10 max-w-2xl mx-auto">
-          <div className="animate-fade-in-up">
-            <div className="w-20 h-20 bg-white/20 backdrop-blur-md rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl border border-white/30">
-              <Sparkles className="w-12 h-12 fill-white animate-pulse" />
-            </div>
-          </div>
-
-          <div className="inline-block px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold tracking-wider uppercase mb-4 border border-white/20">
-            {pageData.badge}
-          </div>
-
-          <h1 className="text-4xl sm:text-5xl font-black mb-4 tracking-tight font-outfit leading-tight">
-            {pageData.h1}
-          </h1>
-
-          <p className="text-lg sm:text-xl opacity-90 mb-10 max-w-lg mx-auto font-medium leading-relaxed">
-            {pageData.heroSubtitle}
-          </p>
-
-          <div className="flex flex-col gap-4 w-full max-w-xs mx-auto animate-fade-in-up">
-            <Link
-              to="/login"
-              className="bg-white text-brand-primary font-black py-4 px-12 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all text-xl tracking-wide uppercase"
-            >
-              Get Started
-            </Link>
-            <p className="text-sm font-medium opacity-80">
-              New here? <Link to="/register" className="underline hover:text-white font-bold">Create Account</Link>
-            </p>
-          </div>
-        </div>
-
-        {/* Decorative ambient elements */}
-        <div className="absolute top-20 -left-20 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-20 -right-20 w-80 h-80 bg-orange-400/20 rounded-full blur-3xl pointer-events-none"></div>
-      </section>
+      <GuideHeader badge={pageData.badge} title={pageData.h1} description={pageData.heroSubtitle} />
 
       {/* 3 Clean, Airy Feature Cards */}
       <section className="py-20 px-8 max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10">
@@ -127,6 +91,7 @@ const SeoLandingPage = ({ forcedSlug }) => {
                 className="bg-slate-50 rounded-2xl border border-slate-200/80 overflow-hidden transition-all"
               >
                 <button
+                  aria-expanded={isOpen}
                   onClick={() => toggleFaq(idx)}
                   className="w-full p-5 text-left flex items-center justify-between gap-4 font-bold text-slate-900 text-base hover:text-rose-600 transition-colors"
                 >

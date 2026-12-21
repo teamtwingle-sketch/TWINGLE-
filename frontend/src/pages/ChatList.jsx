@@ -1,23 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getMediaUrl, DEFAULT_AVATAR_PLACEHOLDER } from '../api/client';
 import { toast } from 'react-toastify';
-import { Search, Heart, X } from 'lucide-react';
+import { Search, Heart, X, MessagesSquare } from 'lucide-react';
 
 const ChatList = () => {
+    const [status, setStatus] = useState('loading');
     const [chats, setChats] = useState([]);
     const navigate = useNavigate();
     const prevChatsRef = useRef([]);
     const hasLoadedRef = useRef(false);
     const [searchQuery, setSearchQuery] = useState('');
 
-    useEffect(() => {
-        fetchChats();
-        const interval = setInterval(fetchChats, 4000);
-        return () => clearInterval(interval);
-    }, []);
-
-    const fetchChats = async () => {
+    const fetchChats = useCallback(async () => {
         try {
             const res = await api.get('/chats/');
             const newChats = Array.isArray(res.data) ? res.data : [];
@@ -32,6 +27,7 @@ const ChatList = () => {
                 });
             }
             hasLoadedRef.current = true;
+            setStatus('ready');
 
             // Compare before calling setChats to avoid constant re-rendering and list flashing
             const prev = prevChatsRef.current;
@@ -44,22 +40,31 @@ const ChatList = () => {
                 setChats(newChats);
                 prevChatsRef.current = newChats;
             }
-        } catch (err) {
-            console.error(err);
+        } catch {
+            if (!hasLoadedRef.current) setStatus('error');
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        const initial = setTimeout(fetchChats, 0);
+        const interval = setInterval(fetchChats, 4000);
+        return () => {
+            clearTimeout(initial);
+            clearInterval(interval);
+        };
+    }, [fetchChats]);
 
     const filteredChats = chats.filter(chat =>
         (chat.name || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     return (
-        <div className="flex-1 bg-[#eaeff5] md:bg-slate-100/50 min-h-full flex flex-col">
+        <div className="flex-1 bg-paper min-h-full flex flex-col">
             <div className="max-w-3xl mx-auto w-full flex-1 flex flex-col bg-white md:border-x md:border-slate-200/60 md:shadow-xs min-h-full">
                 {/* Header */}
                 <div className="sticky top-0 bg-white/90 backdrop-blur-xl z-10 px-6 pt-6 pb-4 border-b border-slate-50">
                     <div className="flex justify-between items-center mb-4">
-                        <h1 className="text-3xl font-black text-slate-800 tracking-tight">Messages</h1>
+                        <h1 className="app-title">Messages</h1>
                         <button
                             type="button"
                             onClick={() => navigate('/matches')}
@@ -76,11 +81,11 @@ const ChatList = () => {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                         <input
                             type="text"
-                            placeholder="Search matches..."
+                            placeholder="Search by name"
                             aria-label="Search matches"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full bg-slate-100 border-none rounded-2xl py-3 pl-10 pr-10 text-sm font-semibold text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-rose-500/20 focus:bg-white transition-all"
+                            className="w-full bg-slate-100 border-none rounded-2xl py-3 pl-10 pr-10 text-sm font-semibold text-slate-700 placeholder:text-slate-500 focus:ring-2 focus:ring-rose-500/20 focus:bg-white transition-all"
                         />
                         {searchQuery && (
                             <button
@@ -96,12 +101,13 @@ const ChatList = () => {
                 </div>
 
                 {/* List */}
-                <div className="pb-20">
+                <div>
                     {filteredChats.map((chat) => (
-                        <div
+                        <button
+                            type="button"
                             key={chat.user_id}
                             onClick={() => navigate(`/chat/${chat.user_id}`)}
-                            className="px-6 py-4 flex items-center gap-4 active:scale-[0.98] transition-all cursor-pointer hover:bg-slate-50 border-b border-slate-50 last:border-none group"
+                            className="w-full text-left px-5 py-4 flex items-center gap-4 active:scale-[0.98] transition-all cursor-pointer hover:bg-slate-50 border-b border-slate-50 last:border-none group"
                         >
                             <div className="relative">
                                 <img
@@ -121,7 +127,7 @@ const ChatList = () => {
                             <div className="flex-1 min-w-0">
                                 <div className="flex justify-between items-baseline mb-1">
                                     <h3 className="font-bold text-lg text-slate-800 truncate">{chat.name}</h3>
-                                    <span className={`text-[11px] font-bold uppercase tracking-wide ${chat.unread_count > 0 ? 'text-rose-500' : 'text-slate-400'}`}>
+                                    <span className={`shrink-0 text-xs font-bold uppercase tracking-wide ${chat.unread_count > 0 ? 'text-rose-500' : 'text-slate-400'}`}>
                                         {chat.time ? new Date(chat.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                                     </span>
                                 </div>
@@ -136,16 +142,24 @@ const ChatList = () => {
                                     )}
                                 </div>
                             </div>
-                        </div>
+                        </button>
                     ))}
                 </div>
 
                 {filteredChats.length === 0 && (
-                    <div className="flex flex-col items-center justify-center pt-20 text-slate-400">
-                        <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
-                            <Search size={24} className="opacity-50" />
+                    <div role="status" className="flex flex-col items-center text-center px-6 pt-16">
+                        <div className="w-16 h-16 bg-rose-50 text-brand-primary rounded-full grid place-items-center mb-5">
+                            {searchQuery ? <Search /> : <MessagesSquare />}
                         </div>
-                        <p className="font-bold">No conversations found</p>
+                        {status === 'loading' ? <p>Loading messages…</p> : status === 'error' ? (
+                            <p>Couldn’t load your chats. <button onClick={fetchChats} className="underline">Try again</button></p>
+                        ) : searchQuery ? <p>No conversations found</p> : (
+                            <>
+                                <h2 className="font-bold text-xl">No messages yet</h2>
+                                <p className="text-slate-500 mt-2">Start a conversation with one of your matches.</p>
+                                <button onClick={() => navigate('/matches')} className="mt-6 bg-brand-primary text-white font-bold px-6 py-3 rounded-full">See matches</button>
+                            </>
+                        )}
                     </div>
                 )}
             </div>

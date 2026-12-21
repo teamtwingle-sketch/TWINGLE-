@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Sparkles, MapPin, Heart, Shield, CheckCircle2 } from 'lucide-react';
+import { MapPin, Heart, Shield, CheckCircle2 } from 'lucide-react';
+import GuideHeader from '../components/GuideHeader';
 import SEOHead from '../components/SEOHead';
 import { KERALA_DISTRICTS } from '../data/seoPagesData';
 
@@ -44,44 +45,8 @@ const DistrictDatingPage = () => {
         breadcrumbs={breadcrumbs}
       />
 
-      {/* Hero Section */}
-      <section className="relative min-h-[80vh] flex flex-col items-center justify-center text-center px-6 overflow-hidden gradient-bg text-white py-16">
-        <div className="z-10 max-w-2xl mx-auto">
-          <div className="animate-fade-in-up">
-            <div className="w-20 h-20 bg-white/20 backdrop-blur-md rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl border border-white/30">
-              <Sparkles className="w-12 h-12 fill-white animate-pulse" />
-            </div>
-          </div>
-
-          <div className="inline-block px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold tracking-wider uppercase mb-4 border border-white/20">
-            {districtData.district} Dating Hub
-          </div>
-
-          <h1 className="text-4xl sm:text-5xl font-black mb-4 tracking-tight font-outfit leading-tight">
-            Dating in {districtData.name}
-          </h1>
-
-          <p className="text-lg sm:text-xl opacity-90 mb-10 max-w-lg mx-auto font-medium leading-relaxed">
-            {districtData.description}
-          </p>
-
-          <div className="flex flex-col gap-4 w-full max-w-xs mx-auto animate-fade-in-up">
-            <Link
-              to="/login"
-              className="bg-white text-brand-primary font-black py-4 px-12 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all text-xl tracking-wide uppercase"
-            >
-              Get Started
-            </Link>
-            <p className="text-sm font-medium opacity-80">
-              New here? <Link to="/register" className="underline hover:text-white font-bold">Create Account</Link>
-            </p>
-          </div>
-        </div>
-
-        {/* Ambient shapes */}
-        <div className="absolute top-20 -left-20 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-20 -right-20 w-80 h-80 bg-orange-400/20 rounded-full blur-3xl pointer-events-none"></div>
-      </section>
+      <GuideHeader district badge={districtData.district + ' Dating Hub'}
+        title={'Dating in ' + districtData.name} description={districtData.description} />
 
       {/* Popular Date Spots in District */}
       <section className="py-16 px-6 max-w-4xl mx-auto">
@@ -90,7 +55,7 @@ const DistrictDatingPage = () => {
             <Heart size={22} className="text-rose-500 fill-rose-500" /> Popular First Date Spots in {districtData.name}
           </h2>
           <p className="text-slate-600 text-sm mb-6 leading-relaxed">
-            Planning your first coffee or sunset meetup? Here are top date destinations favored by {districtData.district} couples on Twingle:
+            Looking for a place to meet? Here are a few ideas for a first date in {districtData.district}.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {districtData.popularSpots.map((spot, i) => (

@@ -99,8 +99,8 @@ const PublicProfile = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-20 relative overflow-x-hidden flex justify-center">
-            <div className="w-full max-w-xl min-h-screen bg-white md:shadow-xl relative md:border-x md:border-slate-200/60 flex flex-col">
+        <div className="shrink-0 bg-paper pb-8 sm:pt-6 relative flex justify-center">
+            <div className="w-full max-w-xl bg-white sm:rounded-3xl overflow-hidden md:shadow-sm relative md:border-x md:border-slate-200/60 flex flex-col">
                 {/* Back Button */}
                 <button
                     type="button"
@@ -112,7 +112,7 @@ const PublicProfile = () => {
                 </button>
 
                 {/* Photo Carousel */}
-                <div className="relative h-[65vh] w-full bg-slate-900 overflow-hidden">
+                <div className="relative h-[56dvh] min-h-[310px] max-h-[620px] w-full bg-slate-900 overflow-hidden">
                 <AnimatePresence mode='wait'>
                     <motion.img
                         key={currentPhotoIndex}
@@ -175,7 +175,7 @@ const PublicProfile = () => {
                 {/* Name & Age */}
                 <div className="flex justify-between items-start mb-6">
                     <div>
-                        <h1 className="text-3xl font-black text-slate-900 flex items-center gap-2 tracking-tight">
+                        <h1 className="app-title flex items-center gap-2 break-all">
                             {user.first_name || 'Member'}{user.age ? <span className="text-2xl font-medium text-slate-500">{user.age}</span> : null}
                             {user.is_verified && <div className="bg-blue-500 text-white rounded-full p-1"><Check size={16} strokeWidth={4} aria-hidden="true" /></div>}
                         </h1>
@@ -192,9 +192,9 @@ const PublicProfile = () => {
                         <button
                             type="button"
                             onClick={() => navigate(`/chat/${userId}`)}
-                            className="flex-1 bg-gradient-to-r from-rose-500 to-pink-600 text-white py-3.5 rounded-2xl font-black shadow-lg shadow-rose-200 hover:shadow-rose-300 transition-all active:scale-95 flex items-center justify-center gap-2"
+                            className="flex-1 bg-brand-primary text-white py-3.5 rounded-2xl font-black shadow-lg shadow-rose-200 hover:shadow-rose-300 transition-all active:scale-95 flex items-center justify-center gap-2"
                         >
-                            <MessageCircle size={20} aria-hidden="true" /> MESSAGE NOW
+                            <MessageCircle size={20} aria-hidden="true" /> Message
                         </button>
                     ) : user.has_liked ? (
                         <button
@@ -209,8 +209,8 @@ const PublicProfile = () => {
                             <button type="button" aria-label="Pass" onClick={() => handleSwipe('dislike')} className="flex-1 bg-slate-100 text-slate-500 py-3.5 rounded-2xl font-black hover:bg-slate-200 active:scale-95 transition-all flex justify-center items-center">
                                 <X size={24} strokeWidth={3} aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => handleSwipe('like')} className="flex-[2] bg-gradient-to-r from-green-400 to-emerald-500 text-white py-3.5 rounded-2xl font-black shadow-lg shadow-emerald-200 hover:shadow-emerald-300 active:scale-95 transition-all flex justify-center items-center gap-2">
-                                <Heart size={20} fill="white" aria-hidden="true" /> {user.they_liked_me ? 'LIKE BACK' : 'LIKE'}
+                            <button type="button" onClick={() => handleSwipe('like')} className="flex-[2] bg-brand-primary text-white py-3.5 rounded-2xl font-black shadow-lg shadow-rose-200 hover:shadow-rose-300 active:scale-95 transition-all flex justify-center items-center gap-2">
+                                <Heart size={20} fill="white" aria-hidden="true" /> {user.they_liked_me ? 'Like back' : 'Like'}
                             </button>
                         </div>
                     )}

@@ -398,6 +398,38 @@ export const KERALA_DISTRICTS = [
     description: 'Meet kind, vibrant singles in Kollam, Karunagappally, and Punalur on Kerala’s leading dating platform.'
   },
   {
+    slug: 'idukki',
+    name: 'Idukki',
+    district: 'Idukki',
+    tagline: 'Meet singles in Idukki',
+    popularSpots: ['Munnar cafés', 'Thodupuzha restaurants', 'Thekkady tea shops', 'Kattappana bakeries'],
+    description: 'Meet Malayali singles in Idukki. Start with a conversation about your favourite tea shop or a place you love in the hills.'
+  },
+  {
+    slug: 'kasaragod',
+    name: 'Kasaragod',
+    district: 'Kasaragod',
+    tagline: 'Meet singles in Kasaragod',
+    popularSpots: ['Bekal Fort', 'Bekal Beach', 'Kanhangad cafés', 'Kasaragod town restaurants'],
+    description: 'Find people in Kasaragod who share your interests, from beach walks to discovering a new lunch spot.'
+  },
+  {
+    slug: 'pathanamthitta',
+    name: 'Pathanamthitta',
+    district: 'Pathanamthitta',
+    tagline: 'Meet singles in Pathanamthitta',
+    popularSpots: ['Thiruvalla cafés', 'Adoor restaurants', 'Pathanamthitta town bakeries', 'Ranni tea shops'],
+    description: 'Connect with Malayalis across Pathanamthitta. Tell a match about your favourite local bakery or make plans for coffee together.'
+  },
+  {
+    slug: 'wayanad',
+    name: 'Wayanad',
+    district: 'Wayanad',
+    tagline: 'Meet singles in Wayanad',
+    popularSpots: ['Pookode Lake', 'Kalpetta cafés', 'Sulthan Bathery restaurants', 'Mananthavady tea shops'],
+    description: 'Meet singles in Wayanad who enjoy the same things you do, from coffee in Kalpetta to an afternoon at the lake.'
+  },
+  {
     slug: 'bangalore-mallus',
     name: 'Bangalore Malayalis',
     district: 'Bangalore NRI',

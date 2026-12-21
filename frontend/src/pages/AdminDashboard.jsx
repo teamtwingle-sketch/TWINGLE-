@@ -161,13 +161,13 @@ const AdminDashboard = () => {
     if (accessDenied) return <div className="p-8 text-center font-bold text-red-500">Admin access required.</div>;
 
     return (
-        <div className="p-6 max-w-6xl mx-auto pb-24">
-            <h1 className="text-3xl font-bold mb-6 flex items-center gap-2">
+        <div className="w-full min-w-0 p-4 sm:p-6 max-w-6xl mx-auto pb-16">
+            <h1 className="app-title mb-6 flex items-center gap-2">
                 <ShieldAlert className="text-brand-primary" /> Admin Dashboard
             </h1>
 
             {/* Stats Overview */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-4 mb-6">
                 <StatCard icon={<Users />} label="Total Users" value={stats?.total_users} color="bg-blue-500" />
                 <StatCard icon={<Users />} label="New Today" value={stats?.new_users_today} color="bg-indigo-500" />
                 <StatCard icon={<Check />} label="Active Premium" value={stats?.premium_users} color="bg-amber-500" />
@@ -181,7 +181,7 @@ const AdminDashboard = () => {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-3 border-b mb-6 overflow-x-auto pb-2">
+            <div className="flex gap-2 border-b border-slate-200 mb-6 overflow-x-auto pb-3">
                 <TabButton label="Overview" active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} icon={<LayoutDashboard size={18} />} />
                 <TabButton label="Server & DB" active={activeTab === 'server'} onClick={() => setActiveTab('server')} icon={<Server size={18} />} />
                 <TabButton label={`Verifications (${stats?.pending_verifications || 0})`} active={activeTab === 'verifications'} onClick={() => setActiveTab('verifications')} icon={<Check size={18} />} />
@@ -436,13 +436,13 @@ const AdminDashboard = () => {
 };
 
 const StatCard = ({ icon, label, value, color }) => (
-    <div className="bg-white p-4 rounded-2xl shadow flex items-center gap-4">
-        <div className={`w-12 h-12 shrink-0 rounded-xl flex items-center justify-center text-white ${color}`}>
+    <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 flex items-center gap-2 sm:gap-3">
+        <div className={`w-8 h-8 sm:w-10 sm:h-10 [&>svg]:w-5 shrink-0 rounded-xl flex items-center justify-center text-white ${color}`}>
             {icon}
         </div>
         <div>
-            <div className="text-2xl font-bold">{value || 0}</div>
-            <div className="text-xs text-slate-500 uppercase">{label}</div>
+            <div className="text-lg break-all font-bold">{value || 0}</div>
+            <div className="text-xs text-slate-600 font-medium">{label}</div>
         </div>
     </div>
 );
@@ -450,7 +450,8 @@ const StatCard = ({ icon, label, value, color }) => (
 const TabButton = ({ label, active, onClick, icon }) => (
     <button
         onClick={onClick}
-        className={`px-6 py-3 rounded-xl font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${active ? 'bg-slate-800 text-white' : 'bg-white text-slate-500 hover:bg-slate-100'
+        aria-pressed={active}
+        className={`px-4 py-3 text-sm rounded-full font-bold flex items-center gap-2 whitespace-nowrap transition-colors ${active ? 'bg-slate-800 text-white' : 'bg-white text-slate-500 hover:bg-slate-100'
             }`}
     >
         {icon} {label}

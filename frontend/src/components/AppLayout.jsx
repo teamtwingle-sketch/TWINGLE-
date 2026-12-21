@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useId, useCallback } from 'react';
-import { Outlet, NavLink, Navigate, Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
-import { Flame, Star, MessageCircle, User, ShieldAlert, Sparkles, Bell, PhoneIncoming, PhoneOff, Users, X, CheckCheck, Trash2 } from 'lucide-react';
+import { Outlet, NavLink, Navigate, useLocation, useNavigate, matchPath } from 'react-router-dom';
+import { Flame, Star, MessageCircle, User, ShieldAlert, Crown, Bell, PhoneIncoming, PhoneOff, Users, X, CheckCheck, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'react-toastify';
 import api, { getMediaUrl, getWsUrl, DEFAULT_AVATAR_PLACEHOLDER } from '../api/client';
 
+import { Brand } from './Brand';
 import MatchPopup from './MatchPopup';
 
 const AppLayout = ({ children }) => {
@@ -247,7 +248,7 @@ const AppLayout = ({ children }) => {
     };
 
     return (
-        <div className="flex flex-col h-[100dvh] w-full bg-slate-50 overflow-hidden font-sans">
+        <div className="app-frame flex flex-col h-[100dvh] w-full bg-paper overflow-hidden font-sans">
             {/* Global Incoming Call Banner (when browsing outside ChatWindow) */}
             <AnimatePresence>
                 {incomingCall && !isFullScreenPage && !isProfileIncomplete && (
@@ -312,35 +313,33 @@ const AppLayout = ({ children }) => {
                 )}
             </AnimatePresence>
 
-            {/* Top Header */}
             {!isFullScreenPage && (
-                <header className="h-[68px] px-5 md:px-8 border-b border-slate-200/60 bg-white/80 backdrop-blur-2xl sticky top-0 z-10 flex items-center justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] pt-[env(safe-area-inset-top,0px)] shrink-0">
-                    <div className="max-w-6xl mx-auto w-full flex items-center justify-between">
-                        <Link to="/" className="flex items-center gap-2">
-                            <div className="w-8 h-8 bg-gradient-to-br from-pink-600 to-rose-600 rounded-[10px] shadow-sm flex items-center justify-center transform hover:scale-105 active:scale-95 transition-all">
-                                <Sparkles className="text-white w-4 h-4 fill-white/90" />
-                            </div>
-                            <span className="font-[800] text-[22px] tracking-tight text-slate-800 drop-shadow-sm">TWINGLE</span>
-                        </Link>
-                        <div className="flex gap-2 items-center">
+                <header className="app-header">
+                    <div className="app-bar">
+                        <Brand />
+                        <nav aria-label="Main" className="app-nav">
+                            <NavItem to="/" icon={<Flame />} label="Discover" />
+                            <NavItem to="/matches" icon={<Star />} label="Matches" badgeCount={newMatchCount} />
+                            <NavItem to="/explore" icon={<Users />} label="Explore" />
+                            <NavItem to="/chats" icon={<MessageCircle />} label="Chats" badgeCount={unreadCount} />
+                            <NavItem to="/profile-setup" icon={<User />} label="Profile" />
+                        </nav>
+                        <div className="app-tools">
                             <NotificationBell />
-
                             {isStaff && (
-                                <NavLink to="/admin-dashboard" className="px-3 py-1.5 bg-slate-900 text-white text-[11px] font-black tracking-wide rounded-full shadow-md active:scale-95 transition-transform flex items-center gap-1">
-                                    <ShieldAlert size={12} /> Admin
+                                <NavLink to="/admin-dashboard" aria-label="Admin" title="Admin" className="bg-slate-900 text-white">
+                                    <ShieldAlert size={16} /><span className="hidden sm:inline">Admin</span>
                                 </NavLink>
                             )}
-
-                            <NavLink to="/subscription" className="px-3.5 py-1.5 bg-gradient-to-r from-rose-50 to-pink-50 text-rose-700 text-[11px] font-black tracking-wide rounded-full border border-rose-200/50 shadow-sm hover:shadow-md active:scale-95 transition-all">
-                                PREMIUM
+                            <NavLink to="/subscription" className="app-premium">
+                                <Crown size={16} /> Premium
                             </NavLink>
                         </div>
                     </div>
                 </header>
             )}
 
-            {/* Main Content Area */}
-            <main className={`relative flex-1 overflow-y-auto flex flex-col bg-[#eaeff5] ${!isFullScreenPage ? 'pb-0' : ''}`}>
+            <main className="app-content relative flex-1 overflow-y-auto flex flex-col bg-paper">
                 {!isProfileSetupRoute && !isAllowedStaffRoute && profileComplete === false ? (
                     <Navigate to="/profile-setup" replace />
                 ) : !isProfileSetupRoute && !isAllowedStaffRoute && profileComplete === null ? (
@@ -356,53 +355,23 @@ const AppLayout = ({ children }) => {
                     : <Outlet context={{ onMatch: handleMatchPopup }} />}
             </main>
 
-            {/* Bottom Nav - Centered & Responsive for both Smartphone and Desktop */}
-            {!isFullScreenPage && (
-                <nav className="h-[84px] md:h-[72px] bg-white/90 backdrop-blur-3xl border-t border-slate-200/40 flex items-center justify-center px-2 pb-[env(safe-area-inset-bottom,20px)] md:pb-1 pt-1 shadow-[0_-10px_40px_rgba(0,0,0,0.06)] z-20 shrink-0 select-none">
-                    <div className="w-full max-w-md md:max-w-lg mx-auto flex items-center justify-around">
-                        <NavItem to="/" icon={<Flame />} label="Discover" />
-                        <NavItem to="/matches" icon={<Star />} label="Matches" badgeCount={newMatchCount} />
-                        <NavItem to="/explore" icon={<Users />} label="Explore" />
-                        <NavItem to="/chats" icon={<MessageCircle />} label="Chats" badgeCount={unreadCount} />
-                        <NavItem to="/profile-setup" icon={<User />} label="Profile" />
-                    </div>
-                </nav>
-            )}
         </div>
     );
 };
 
-const NavItem = ({ to, icon, label, badgeCount }) => {
-    return (
-        <NavLink
-            to={to}
-            className={({ isActive }) => `
-      flex flex-col items-center justify-center gap-[3px] w-16 transition-all duration-300 relative active:scale-90
-      ${isActive ? 'text-brand-primary' : 'text-slate-400 hover:text-slate-600'}
-    `}
-        >
-            {({ isActive }) => (
-                <>
-                    <div className="relative">
-                        {React.cloneElement(icon, {
-                            size: 26,
-                            strokeWidth: isActive ? 3 : 2,
-                            className: `transition-all duration-300 ${isActive ? 'scale-110 drop-shadow-md' : 'scale-100'}`
-                        })}
-                        {badgeCount > 0 && (
-                            <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-black text-white ring-2 ring-white">
-                                {badgeCount > 9 ? '9+' : badgeCount}
-                            </span>
-                        )}
-                    </div>
-                    <span className={`text-[10px] tracking-wide transition-all ${isActive ? 'font-black scale-105' : 'font-semibold'}`}>
-                        {label}
-                    </span>
-                </>
+const NavItem = ({ to, icon, label, badgeCount }) => (
+    <NavLink to={to} end>
+        <span className="relative">
+            {icon}
+            {badgeCount > 0 && (
+                <span className="absolute -top-1.5 -right-2 flex h-4 w-4 items-center justify-center rounded-full bg-brand-primary text-[10px] font-bold text-white ring-2 ring-white">
+                    {badgeCount > 9 ? '9+' : badgeCount}
+                </span>
             )}
-        </NavLink>
-    );
-};
+        </span>
+        {label}
+    </NavLink>
+);
 
 const formatNotificationTime = (isoDate) => {
     if (!isoDate) return '';

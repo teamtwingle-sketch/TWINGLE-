@@ -51,30 +51,33 @@ const Matches = () => {
     };
 
     return (
-        <div className="flex flex-col h-full bg-[#eaeff5]">
+        <div className="flex flex-col h-full bg-paper">
             {/* Header */}
-            <div className="px-5 md:px-8 pt-[calc(env(safe-area-inset-top,0px)+20px)] md:pt-6 pb-3 bg-white/90 backdrop-blur-2xl sticky top-0 z-10 border-b border-slate-100">
+            <div className="px-5 md:px-8 pt-4 md:pt-6 pb-3 bg-white/90 backdrop-blur-2xl sticky top-0 z-10 border-b border-slate-100">
                 <div className="max-w-6xl mx-auto w-full">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-2">
-                        <h1 className="text-[26px] md:text-[30px] font-[900] tracking-tight text-slate-900">Connections</h1>
-                        <div className="flex p-1 bg-slate-100/80 rounded-2xl shadow-inner gap-1 w-full md:w-auto md:min-w-[380px]">
+                        <h1 className="app-title">Connections</h1>
+                        <div className="flex p-1 bg-slate-100 rounded-2xl gap-1 w-full md:w-auto md:min-w-[420px]">
                             <button
+                                aria-pressed={activeTab === 'matches'}
                                 onClick={() => { if (navigator.vibrate) navigator.vibrate(40); setActiveTab('matches'); }}
-                                className={`flex-1 py-2 px-3 rounded-xl text-[12px] font-bold transition-all duration-200 active:scale-95 ${activeTab === 'matches' ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]' : 'text-slate-500 hover:text-slate-700'}`}
+                                className={`flex-1 whitespace-nowrap py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 ${activeTab === 'matches' ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]' : 'text-slate-500 hover:text-slate-700'}`}
                             >
-                                Matches <span className={`ml-1 text-[9px] px-1.5 py-0.5 rounded-full ${activeTab === 'matches' ? 'bg-brand-primary/10 text-brand-primary' : 'bg-slate-200 text-slate-500'}`}>{matches.length}</span>
+                                Matches <span className={`ml-1 text-[10px] px-1 py-0.5 rounded-full ${activeTab === 'matches' ? 'bg-brand-primary/10 text-brand-primary' : 'bg-slate-200 text-slate-500'}`}>{matches.length}</span>
                             </button>
                             <button
+                                aria-pressed={activeTab === 'received'}
                                 onClick={() => { if (navigator.vibrate) navigator.vibrate(40); setActiveTab('received'); }}
-                                className={`flex-1 py-2 px-3 rounded-xl text-[12px] font-bold transition-all duration-200 active:scale-95 ${activeTab === 'received' ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]' : 'text-slate-500 hover:text-slate-700'}`}
+                                className={`flex-1 whitespace-nowrap py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 ${activeTab === 'received' ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]' : 'text-slate-500 hover:text-slate-700'}`}
                             >
-                                Likes You <span className={`ml-1 text-[9px] px-1.5 py-0.5 rounded-full ${activeTab === 'received' ? 'bg-brand-primary/10 text-brand-primary' : 'bg-slate-200 text-slate-500'}`}>{receivedLikes.length}</span>
+                                Likes You <span className={`ml-1 text-[10px] px-1 py-0.5 rounded-full ${activeTab === 'received' ? 'bg-brand-primary/10 text-brand-primary' : 'bg-slate-200 text-slate-500'}`}>{receivedLikes.length}</span>
                             </button>
                             <button
+                                aria-pressed={activeTab === 'sent'}
                                 onClick={() => { if (navigator.vibrate) navigator.vibrate(40); setActiveTab('sent'); }}
-                                className={`flex-1 py-2 px-3 rounded-xl text-[12px] font-bold transition-all duration-200 active:scale-95 ${activeTab === 'sent' ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]' : 'text-slate-500 hover:text-slate-700'}`}
+                                className={`flex-1 whitespace-nowrap py-2.5 px-1 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 ${activeTab === 'sent' ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]' : 'text-slate-500 hover:text-slate-700'}`}
                             >
-                                Sent <span className={`ml-1 text-[9px] px-1.5 py-0.5 rounded-full ${activeTab === 'sent' ? 'bg-brand-primary/10 text-brand-primary' : 'bg-slate-200 text-slate-500'}`}>{sentLikes.length}</span>
+                                Sent <span className={`ml-1 text-[10px] px-1 py-0.5 rounded-full ${activeTab === 'sent' ? 'bg-brand-primary/10 text-brand-primary' : 'bg-slate-200 text-slate-500'}`}>{sentLikes.length}</span>
                             </button>
                         </div>
                     </div>
@@ -91,7 +94,7 @@ const Matches = () => {
                         matches.length > 0 ? (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 lg:gap-6">
                                 {matches.map(match => (
-                                    <div key={match.id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden shadow-sm group cursor-pointer active:scale-95 hover:shadow-md transition-all" onClick={() => navigate(`/chat/${match.user_id}`)}>
+                                    <button type="button" aria-label={`Message ${match.name}`} key={match.user_id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden shadow-sm group cursor-pointer active:scale-95 hover:shadow-md transition-all" onClick={() => navigate(`/chat/${match.user_id}`)}>
                                         <img
                                             src={getMediaUrl(match.photo, DEFAULT_CARD_PLACEHOLDER)}
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -102,21 +105,22 @@ const Matches = () => {
                                             }}
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
-                                        <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end">
-                                            <p className="font-[800] text-white text-[17px] drop-shadow-md leading-tight">{match.name}</p>
-                                            <button type="button" aria-label={`Message ${match.name}`} className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center shadow-[0_4px_12px_rgba(236,72,153,0.4)] transform transition active:scale-90 shrink-0">
+                                        <div className="absolute bottom-3 left-3 right-3 text-left flex justify-between items-end">
+                                            <p className="truncate font-[800] text-white text-[17px] drop-shadow-md leading-tight">{match.name}</p>
+                                            <span className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center shadow-[0_4px_12px_rgba(236,72,153,0.4)] transform transition active:scale-90 shrink-0">
                                                 <MessageCircle size={18} fill="white" className="text-white" />
-                                            </button>
+                                            </span>
                                         </div>
-                                    </div>
+                                    </button>
                                 ))}
                             </div>
                         ) : (
                             <div className="flex flex-col items-center justify-center h-full text-center py-20">
-                                <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mb-4">
-                                    <Heart className="text-slate-300" size={40} />
+                                <div className="w-20 h-20 bg-rose-100 rounded-full flex items-center justify-center mb-4">
+                                    <Heart className="text-brand-primary" size={34} />
                                 </div>
                                 <h3 className="font-bold text-slate-600">No matches yet</h3>
+                                <p className="text-slate-500 text-sm mt-2">When you both like each other, you’ll see your match here.</p>
                                 <button
                                     onClick={() => navigate('/')}
                                     className="mt-6 px-6 py-2 gradient-bg text-white rounded-full font-bold text-sm"
@@ -141,7 +145,7 @@ const Matches = () => {
                                     </div>
                                 )}
                                 {receivedLikes.map(user => (
-                                    <div key={user.user_id} className={`relative aspect-[3/4] rounded-[24px] overflow-hidden shadow-sm transition-transform ${isPremium ? 'active:scale-95 cursor-pointer' : 'cursor-pointer'}`} onClick={() => isPremium ? navigate(`/profile/${user.user_id}`) : navigate('/subscription')}>
+                                    <button type="button" key={user.user_id} className={`relative aspect-[3/4] rounded-[24px] overflow-hidden shadow-sm transition-transform ${isPremium ? 'active:scale-95 cursor-pointer' : 'cursor-pointer'}`} onClick={() => isPremium ? navigate(`/profile/${user.user_id}`) : navigate('/subscription')}>
                                         <img
                                             src={getMediaUrl(user.photo, DEFAULT_CARD_PLACEHOLDER)}
                                             className={`w-full h-full object-cover transition-all ${!isPremium ? 'blur-xl scale-125 saturate-200 contrast-125 brightness-110' : ''}`}
@@ -161,18 +165,18 @@ const Matches = () => {
                                             </div>
                                         )}
 
-                                        <div className="absolute bottom-4 left-4 right-4">
-                                            <p className="font-[800] text-white text-[16px] drop-shadow-md">
+                                        <div className="absolute bottom-3 left-3 right-3 text-left">
+                                            <p className="truncate font-[800] text-white text-[16px] drop-shadow-md">
                                                 {isPremium ? `${user.name}${user.age ? `, ${user.age}` : ''}` : "Someone LIKED you!"}
                                             </p>
                                         </div>
-                                    </div>
+                                    </button>
                                 ))}
                             </div>
                         ) : (
                             <div className="flex flex-col items-center justify-center h-full text-center py-20">
                                 <h3 className="font-bold text-slate-600">No likes yet</h3>
-                                <p className="text-slate-400 text-sm mt-1">Keep swiping to get noticed!</p>
+                                <p className="text-slate-600 text-sm mt-1">Keep swiping to get noticed!</p>
                             </div>
                         )
                     ) : (
@@ -180,7 +184,7 @@ const Matches = () => {
                         sentLikes.length > 0 ? (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 lg:gap-6">
                                 {sentLikes.map(user => (
-                                    <div key={user.user_id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden opacity-90 border-[3px] border-slate-200/50 cursor-pointer active:scale-95 transition-transform" onClick={() => navigate(`/profile/${user.user_id}`)}>
+                                    <button type="button" key={user.user_id} className="relative aspect-[3/4] rounded-[24px] overflow-hidden opacity-90 border-[3px] border-slate-200/50 cursor-pointer active:scale-95 transition-transform" onClick={() => navigate(`/profile/${user.user_id}`)}>
                                         <img
                                             src={getMediaUrl(user.photo, DEFAULT_CARD_PLACEHOLDER)}
                                             className="w-full h-full object-cover saturate-[50%]"
@@ -193,18 +197,18 @@ const Matches = () => {
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/10 flex items-center justify-center">
                                             <span className="px-4 py-1.5 bg-white/20 backdrop-blur-md rounded-full text-white text-[11px] font-black tracking-wider border border-white/40 shadow-xl uppercase">Pending</span>
                                         </div>
-                                        <div className="absolute bottom-4 left-4 right-4">
-                                            <p className="font-[800] text-white text-[16px] drop-shadow-md">
+                                        <div className="absolute bottom-3 left-3 right-3 text-left">
+                                            <p className="truncate font-[800] text-white text-[16px] drop-shadow-md">
                                                 {user.name}{user.age ? `, ${user.age}` : ''}
                                             </p>
                                         </div>
-                                    </div>
+                                    </button>
                                 ))}
                             </div>
                         ) : (
                             <div className="flex flex-col items-center justify-center h-full text-center py-20">
                                 <h3 className="font-bold text-slate-600">No pending likes</h3>
-                                <p className="text-slate-400 text-sm mt-1">You haven't liked anyone yet.</p>
+                                <p className="text-slate-600 text-sm mt-1">You haven't liked anyone yet.</p>
                             </div>
                         )
                     )}

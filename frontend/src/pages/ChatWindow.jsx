@@ -65,17 +65,17 @@ const ChatMessageItem = React.memo(({ msg, isMe, onReply }) => {
                 )}
 
                 <div className={`
-                    px-4 py-3 text-[15px] leading-relaxed shadow-sm
+                    px-4 py-3 text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]
                     ${isMe
-                        ? 'bg-gradient-to-br from-rose-500 to-red-600 text-white rounded-2xl rounded-tr-sm shadow-md shadow-rose-200/50'
-                        : 'bg-white text-slate-800 rounded-2xl rounded-tl-sm border border-slate-100 shadow-md shadow-slate-200/40'
+                        ? 'bg-brand-primary text-white rounded-2xl rounded-br-sm'
+                        : 'bg-white text-slate-800 rounded-2xl rounded-bl-sm border border-slate-200 shadow-sm'
                     }
                 `}>
                     {msg.content}
                 </div>
 
                 <div className={`flex items-center gap-1 mt-1.5 ${isMe ? 'justify-end pr-1' : 'justify-start pl-1'}`}>
-                    <span className="text-[9px] font-bold text-slate-400">
+                    <span className="text-[11px] font-medium text-slate-500">
                         {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                     {isMe && (
@@ -768,11 +768,12 @@ const ChatWindow = () => {
             setMessages(prev => prev.filter(m => m.id !== tempId));
 
             if (!e.response || e.response.status >= 500) {
-                console.warn("Message sent with warnings:", e);
+                toast.error("Couldn’t confirm delivery. Check your connection.");
+                setInput(draft => draft || text);
             } else {
                 const errMsg = e.response?.data?.error || e.response?.data?.detail || "Send failed";
                 toast.error(errMsg);
-                setInput(text);
+                setInput(draft => draft || text);
             }
         }
     };
@@ -806,7 +807,7 @@ const ChatWindow = () => {
     const formatLastSeen = (d) => {
         if (!d) return 'Offline';
         const diff = (new Date() - new Date(d)) / 60000;
-        return diff < 60 ? `${Math.floor(diff)}m ago` : 'offline';
+        return diff < 60 ? `Seen ${Math.max(0, Math.floor(diff))}m ago` : 'Offline';
     };
 
     const partnerAvatarUrl = getMediaUrl(otherUser?.photos?.[0]?.image, DEFAULT_AVATAR_PLACEHOLDER);
@@ -829,7 +830,7 @@ const ChatWindow = () => {
     }, [showSafetyMenu, showReportModal]);
 
     return (
-        <div className="fixed inset-0 w-full h-full bg-[#eaeff5] z-50 flex flex-col overflow-hidden supports-[height:100dvh]:h-[100dvh]">
+        <div className="fixed inset-0 w-full h-full bg-paper z-50 flex flex-col overflow-hidden supports-[height:100dvh]:h-[100dvh]">
             {/* Hidden Audio element for WebRTC playback */}
             <audio
                 ref={remoteAudioRef}
@@ -840,9 +841,9 @@ const ChatWindow = () => {
             />
 
             {/* Header */}
-            <header className="shrink-0 h-[60px] px-4 bg-white border-b border-slate-200 shadow-md flex items-center justify-between z-20 safe-top">
+            <header className="shrink-0 min-h-[68px] px-3 sm:px-4 bg-white border-b border-slate-200 flex items-center justify-between z-20 safe-top">
                 <div className="max-w-4xl mx-auto w-full flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 min-w-0">
                         <button
                             type="button"
                             aria-label="Back to messages"
@@ -852,8 +853,8 @@ const ChatWindow = () => {
                             <ChevronLeft size={24} strokeWidth={2.5} />
                         </button>
 
-                        <div className="flex items-center gap-3 cursor-pointer touch-manipulation" onClick={() => navigate(`/profile/${userId}`)}>
-                            <div className="relative">
+                        <button type="button" className="flex min-w-0 items-center text-left gap-2 cursor-pointer touch-manipulation" onClick={() => navigate(`/profile/${userId}`)}>
+                            <div className="relative shrink-0">
                                 <img
                                     src={partnerAvatarUrl}
                                     className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100 shadow-md"
@@ -865,21 +866,21 @@ const ChatWindow = () => {
                                 />
                                 {partnerStatus?.is_online && <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full shadow-sm"></span>}
                             </div>
-                            <div className="flex flex-col">
-                                <h3 className="font-bold text-slate-900 leading-tight text-[15px]">{otherUser?.first_name || 'User'}</h3>
+                            <div className="flex flex-col min-w-0">
+                                <h3 className="font-bold truncate text-slate-900 leading-tight text-base">{otherUser?.first_name || 'User'}</h3>
                                 <div className="flex items-center gap-1.5">
-                                    <span className={`text-[11px] font-bold tracking-wide uppercase ${partnerStatus?.is_typing ? 'text-rose-500 animate-pulse' : partnerStatus?.is_online ? 'text-green-600' : 'text-slate-500'}`}>
-                                        {partnerStatus?.is_typing ? 'Typing...' : (partnerStatus?.is_online ? 'Active now' : `Seen ${formatLastSeen(partnerStatus?.last_seen)}`)}
+                                    <span className={`text-[11px] truncate font-medium ${partnerStatus?.is_typing ? 'text-rose-500 animate-pulse' : partnerStatus?.is_online ? 'text-green-600' : 'text-slate-500'}`}>
+                                        {partnerStatus?.is_typing ? 'Typing...' : (partnerStatus?.is_online ? 'Active now' : formatLastSeen(partnerStatus?.last_seen))}
                                     </span>
-                                    <span className={`text-[9px] px-1.5 py-0.2 rounded-full ${wsStatus === 'connected' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
-                                        {wsStatus === 'connected' ? 'LIVE' : 'OFFLINE'}
+                                    <span title="Chat connection" aria-label={wsStatus === 'connected' ? 'Chat connected' : 'Chat disconnected'} className={`text-[9px] px-1.5 py-0.2 rounded-full ${wsStatus === 'connected' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
+                                        {wsStatus === 'connected' ? 'Live chat' : 'Reconnecting'}
                                     </span>
                                 </div>
                             </div>
-                        </div>
+                        </button>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center shrink-0 sm:gap-2">
                         <button type="button" onClick={startCall} aria-label="Start voice call" className="p-2.5 rounded-full text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-all active:scale-95 touch-manipulation">
                             <Phone size={20} strokeWidth={2.5} />
                         </button>
@@ -940,11 +941,11 @@ const ChatWindow = () => {
                 onScroll={handleScroll}
             >
                 {messages.length === 0 && (
-                    <div className="flex flex-col items-center justify-center py-24 opacity-60">
+                    <div className="flex flex-col items-center justify-center py-20">
                         <div className="w-24 h-24 bg-white rounded-3xl flex items-center justify-center mb-6 shadow-md border border-slate-200 transform rotate-3">
                             <Smile size={40} className="text-rose-400" strokeWidth={1.5} />
                         </div>
-                        <p className="text-slate-500 font-semibold text-sm tracking-wide">Start the conversation!</p>
+                        <p className="text-slate-500 font-semibold text-sm tracking-wide">Say hello to {otherUser?.first_name || 'your match'}</p>
                     </div>
                 )}
 
@@ -985,6 +986,7 @@ const ChatWindow = () => {
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
+                        aria-label="Scroll to latest message"
                         onClick={() => scrollToBottom(true)}
                         className="absolute bottom-28 right-5 bg-white p-3 rounded-full shadow-xl border border-slate-100 text-rose-500 z-20 hover:bg-rose-50 transition-colors"
                     >
@@ -1002,23 +1004,25 @@ const ChatWindow = () => {
                                 <span className="font-bold text-rose-500 mb-0.5">Replying to message</span>
                                 <span className="text-slate-600 font-medium line-clamp-1">{replyTo.content}</span>
                             </div>
-                            <button onClick={() => setReplyTo(null)} className="p-1.5 hover:bg-slate-200 rounded-full transition-colors"><X size={14} /></button>
+                            <button aria-label="Cancel reply" onClick={() => setReplyTo(null)} className="p-1.5 hover:bg-slate-200 rounded-full transition-colors"><X size={14} /></button>
                         </div>
                     )}
 
                     <div className="flex items-end gap-2.5 p-3 w-full">
                         <button
                             type="button"
+                            aria-label="Share photo (coming soon)"
                             onClick={() => toast.info("Photo sharing in chat coming soon!")}
                             className="p-3 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-2xl transition-all active:scale-95 shrink-0 touch-manipulation"
                         >
                             <ImageIcon size={24} strokeWidth={2} />
                         </button>
 
-                        <div className="flex-1 bg-slate-100/80 hover:bg-slate-100 transition-colors rounded-[24px] px-4 py-2.5 min-h-[50px] flex items-center border border-transparent focus-within:border-rose-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-rose-500/10 focus-within:shadow-sm">
+                        <div className="flex-1 min-w-0 bg-slate-100/80 hover:bg-slate-100 transition-colors rounded-[24px] px-4 py-2.5 min-h-[50px] flex items-center border border-transparent focus-within:border-rose-200 focus-within:bg-white focus-within:ring-4 focus-within:ring-rose-500/10 focus-within:shadow-sm">
                             <input
                                 className="flex-1 bg-transparent border-none outline-none text-slate-800 placeholder:text-slate-400 text-[15px] font-medium min-w-0"
-                                placeholder="Message..."
+                                aria-label="Message"
+                                placeholder="Message…"
                                 value={input}
                                 onChange={handleInput}
                                 onKeyDown={(e) => e.key === 'Enter' && handleSend()}
@@ -1030,7 +1034,7 @@ const ChatWindow = () => {
                             onClick={handleSend}
                             disabled={!input.trim()}
                             aria-label="Send message"
-                            className={`p-3.5 rounded-2xl transition-all duration-200 transform shrink-0 touch-manipulation ${input.trim() ? 'bg-gradient-to-tr from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-200 hover:shadow-rose-300 active:scale-95 rotate-3' : 'bg-slate-100 text-slate-300 scale-100 cursor-not-allowed'}`}
+                            className={`p-3.5 rounded-full transition-all duration-200 transform shrink-0 touch-manipulation ${input.trim() ? 'bg-brand-primary text-white shadow-sm active:scale-95' : 'bg-slate-100 text-slate-300 scale-100 cursor-not-allowed'}`}
                         >
                             <Send size={22} className="ml-0.5" strokeWidth={2.5} />
                         </button>
@@ -1091,7 +1095,7 @@ const ChatWindow = () => {
                             {callStatus === 'incoming' ? (
                                 <div className="flex justify-between items-center w-full bg-white/10 backdrop-blur-md p-6 rounded-[2rem] border border-white/10">
                                     <div className="flex flex-col items-center gap-3">
-                                        <button onClick={disconnectCall} className="w-20 h-20 bg-red-500 rounded-full flex items-center justify-center text-white shadow-xl hover:bg-red-600 transition-transform active:scale-95">
+                                        <button aria-label="End call" onClick={disconnectCall} className="w-20 h-20 bg-red-500 rounded-full flex items-center justify-center text-white shadow-xl hover:bg-red-600 transition-transform active:scale-95">
                                             <PhoneOff size={32} />
                                         </button>
                                         <span className="text-white text-xs font-bold uppercase tracking-widest">Decline</span>
@@ -1103,7 +1107,7 @@ const ChatWindow = () => {
                                     </div>
 
                                     <div className="flex flex-col items-center gap-3">
-                                        <button onClick={() => acceptCall()} className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center text-white shadow-xl hover:bg-green-600 transition-transform active:scale-95 animate-[bounce_1s_infinite]">
+                                        <button aria-label="Accept call" onClick={() => acceptCall()} className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center text-white shadow-xl hover:bg-green-600 transition-transform active:scale-95 animate-[bounce_1s_infinite]">
                                             <PhoneIncoming size={32} />
                                         </button>
                                         <span className="text-white text-xs font-bold uppercase tracking-widest">Accept</span>
@@ -1122,7 +1126,7 @@ const ChatWindow = () => {
                                         </button>
                                     </div>
 
-                                    <button onClick={disconnectCall} className="w-20 h-20 bg-red-500 rounded-full flex items-center justify-center text-white shadow-xl hover:bg-red-600 transition-all transform hover:scale-105 active:scale-95">
+                                    <button aria-label="End call" onClick={disconnectCall} className="w-20 h-20 bg-red-500 rounded-full flex items-center justify-center text-white shadow-xl hover:bg-red-600 transition-all transform hover:scale-105 active:scale-95">
                                         <PhoneOff size={32} />
                                     </button>
                                 </div>

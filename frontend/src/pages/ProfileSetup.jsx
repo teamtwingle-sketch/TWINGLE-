@@ -446,15 +446,19 @@ const ProfileSetup = () => {
     const max18Dob = `${nowDate.getFullYear() - 18}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
 
     return (
-        <div className="bg-[#eaeff5] min-h-screen overflow-x-clip">
+        <div className="bg-paper shrink-0 min-h-full overflow-x-clip">
             {/* Sticky Header */}
-            <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-4 pt-safe shadow-sm">
-                <div className="max-w-lg mx-auto w-full flex justify-between items-center">
+            <div className="sticky top-0 z-30 bg-paper/95 backdrop-blur-md border-b border-slate-200 px-4 py-3">
+                <div className="max-w-xl mx-auto w-full flex justify-between items-center gap-2">
                     <div>
-                        <h1 className="text-2xl font-black text-slate-800 font-outfit tracking-tight">Edit Profile</h1>
-                        <p className="text-xs font-semibold text-slate-500 tracking-wide">Customize your public card</p>
+                        <h1 className="app-title">{profile.is_profile_complete ? 'Edit profile' : 'Set up profile'}</h1>
+                        <p className="text-xs font-semibold text-slate-500 tracking-wide">{profile.is_profile_complete ? 'Customize your public card' : 'Complete the required fields (*)'}</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-1">
+                        <button type="button" onClick={handleSave} disabled={saving}
+                            className="rounded-full bg-brand-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+                            {saving ? 'Saving…' : 'Save'}
+                        </button>
                         <button
                             type="button"
                             onClick={handleLogout}
@@ -468,11 +472,11 @@ const ProfileSetup = () => {
                 </div>
             </div>
 
-            <div className="p-5 pb-32 space-y-8 max-w-lg mx-auto">
+            <div className="px-5 py-6 pb-12 space-y-5 max-w-[616px] mx-auto">
 
                 {/* Photos Section */}
                 <section>
-                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 ml-1">
+                    <label className="block text-xs font-bold text-slate-600 uppercase tracking-widest mb-3 ml-1">
                         Profile Photos <span className="text-rose-500">*</span>
                     </label>
                     <div className="flex gap-4 overflow-x-auto pb-4 -mx-5 px-5 snap-x snap-mandatory scrollbar-hide">
@@ -581,7 +585,7 @@ const ProfileSetup = () => {
                 </section>
 
                 {/* Personal Details */}
-                <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100 space-y-6">
+                <section className="bg-white rounded-3xl p-4 sm:p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100 space-y-6">
                     <div>
                         <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
                             <span className="w-1.5 h-1.5 rounded-full bg-brand-primary"></span>
@@ -590,14 +594,14 @@ const ProfileSetup = () => {
 
                         <div className="space-y-4">
                             <div>
-                                <label htmlFor="profile-first-name" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">
+                                <label htmlFor="profile-first-name" className="text-xs font-bold text-slate-600 uppercase tracking-wide ml-1 mb-1.5 block">
                                     Display Name <span className="text-rose-500">*</span>
                                 </label>
                                 <input
                                     id="profile-first-name"
                                     type="text"
                                     maxLength={50}
-                                    className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 transition-all placeholder:font-normal"
+                                    className="w-full bg-slate-50 px-3 py-3.5 rounded-xl text-slate-800 font-semibold border border-slate-200 outline-none focus:ring-2 focus:ring-brand-primary/40 transition-all placeholder:font-normal"
                                     placeholder="Your Name"
                                     value={profile.first_name}
                                     onChange={(e) => setProfile({ ...profile, first_name: e.target.value })}
@@ -606,16 +610,16 @@ const ProfileSetup = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="relative">
-                                    <label htmlFor="profile-gender" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">
+                                    <label htmlFor="profile-gender" className="text-xs font-bold text-slate-600 uppercase tracking-wide ml-1 mb-1.5 block">
                                         Gender <span className="text-rose-500">*</span>
                                     </label>
                                     <select
                                         id="profile-gender"
-                                        className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 appearance-none"
+                                        className="w-full bg-slate-50 px-3 py-3.5 rounded-xl text-slate-800 font-semibold border border-slate-200 outline-none focus:ring-2 focus:ring-brand-primary/40 appearance-none pr-8"
                                         value={profile.gender || ''}
                                         onChange={(e) => setProfile({ ...profile, gender: e.target.value })}
                                     >
-                                        <option value="" disabled>Select Gender</option>
+                                        <option value="" disabled>Select</option>
                                         <option value="male">Male</option>
                                         <option value="female">Female</option>
                                         <option value="other">Other</option>
@@ -624,16 +628,16 @@ const ProfileSetup = () => {
                                 </div>
 
                                 <div className="relative">
-                                    <label htmlFor="profile-interested-in" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">
+                                    <label htmlFor="profile-interested-in" className="text-xs font-bold text-slate-600 uppercase tracking-wide ml-1 mb-1.5 block">
                                         Looking For <span className="text-rose-500">*</span>
                                     </label>
                                     <select
                                         id="profile-interested-in"
-                                        className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 appearance-none"
+                                        className="w-full bg-slate-50 px-3 py-3.5 rounded-xl text-slate-800 font-semibold border border-slate-200 outline-none focus:ring-2 focus:ring-brand-primary/40 appearance-none pr-8"
                                         value={profile.interested_in || ''}
                                         onChange={(e) => setProfile({ ...profile, interested_in: e.target.value })}
                                     >
-                                        <option value="" disabled>Select Preference</option>
+                                        <option value="" disabled>Select</option>
                                         <option value="female">Women</option>
                                         <option value="male">Men</option>
                                         <option value="all">Everyone</option>
@@ -643,24 +647,24 @@ const ProfileSetup = () => {
                             </div>
 
                             <div>
-                                <label htmlFor="profile-dob" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">
+                                <label htmlFor="profile-dob" className="text-xs font-bold text-slate-600 uppercase tracking-wide ml-1 mb-1.5 block">
                                     Birthday (18+) <span className="text-rose-500">*</span>
                                 </label>
                                 <input
                                     id="profile-dob"
                                     type="date"
                                     max={max18Dob}
-                                    className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20"
+                                    className="w-full bg-slate-50 px-3 py-3.5 rounded-xl text-slate-800 font-semibold border border-slate-200 outline-none focus:ring-2 focus:ring-brand-primary/40"
                                     value={profile.dob}
                                     onChange={(e) => setProfile({ ...profile, dob: e.target.value })}
                                 />
                             </div>
 
                             <div className="relative">
-                                <label htmlFor="profile-district" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Location (District)</label>
+                                <label htmlFor="profile-district" className="text-xs font-bold text-slate-600 uppercase tracking-wide ml-1 mb-1.5 block">Location (District)</label>
                                 <select
                                     id="profile-district"
-                                    className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 appearance-none capitalize"
+                                    className="w-full bg-slate-50 px-3 py-3.5 rounded-xl text-slate-800 font-semibold border border-slate-200 outline-none focus:ring-2 focus:ring-brand-primary/40 appearance-none pr-8 capitalize"
                                     value={profile.district}
                                     onChange={(e) => setProfile({ ...profile, district: e.target.value })}
                                 >
@@ -676,7 +680,7 @@ const ProfileSetup = () => {
                             </div>
 
                             <div>
-                                <label htmlFor="profile-height" className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Height (cm)</label>
+                                <label htmlFor="profile-height" className="text-xs font-bold text-slate-600 uppercase tracking-wide ml-1 mb-1.5 block">Height (cm)</label>
                                 <input
                                     id="profile-height"
                                     type="number"
@@ -684,7 +688,7 @@ const ProfileSetup = () => {
                                     max={250}
                                     inputMode="numeric"
                                     placeholder="e.g. 175"
-                                    className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 font-bold border-none outline-none focus:ring-2 focus:ring-brand-primary/20 placeholder:font-normal"
+                                    className="w-full bg-slate-50 px-3 py-3.5 rounded-xl text-slate-800 font-semibold border border-slate-200 outline-none focus:ring-2 focus:ring-brand-primary/40 placeholder:font-normal"
                                     value={profile.height_cm || ''}
                                     onChange={(e) => setProfile({ ...profile, height_cm: e.target.value })}
                                 />
@@ -694,7 +698,7 @@ const ProfileSetup = () => {
                 </section>
 
                 {/* Instagram Section */}
-                <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100 space-y-4">
+                <section className="bg-white rounded-3xl p-4 sm:p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100 space-y-4">
                     <div className="flex items-center justify-between">
                         <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
                             <span className="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600"></span>
@@ -710,7 +714,7 @@ const ProfileSetup = () => {
                     </p>
 
                     <div>
-                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wide ml-1 mb-1.5 block">Instagram Username or Profile Link</label>
+                        <label className="text-xs font-bold text-slate-600 uppercase tracking-wide ml-1 mb-1.5 block">Instagram Username or Profile Link</label>
                         <div className="relative flex items-center">
                             <div className="absolute left-4 text-slate-400 font-bold select-none text-sm flex items-center gap-1">
                                 <span>@</span>
@@ -756,7 +760,7 @@ const ProfileSetup = () => {
                 </section>
 
                 {/* Verification Section */}
-                <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
+                <section className="bg-white rounded-3xl p-4 sm:p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
                     <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
                         <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
                         Verification
@@ -856,7 +860,7 @@ const ProfileSetup = () => {
                 </section>
 
                 {/* Bio Section */}
-                <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
+                <section className="bg-white rounded-3xl p-4 sm:p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
                     <div className="flex items-center justify-between mb-4">
                         <label htmlFor="profile-bio" className="text-sm font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
                             <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
@@ -868,7 +872,7 @@ const ProfileSetup = () => {
                         id="profile-bio"
                         rows="4"
                         maxLength={500}
-                        className="w-full bg-slate-50 px-5 py-4 rounded-xl text-slate-800 border-none outline-none focus:ring-2 focus:ring-brand-primary/20 text-[15px] leading-relaxed"
+                        className="w-full bg-slate-50 px-3 py-3.5 rounded-xl text-slate-800 border-none outline-none focus:ring-2 focus:ring-brand-primary/20 text-[15px] leading-relaxed"
                         placeholder="Write something interesting about yourself..."
                         value={profile.bio}
                         onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
@@ -877,7 +881,7 @@ const ProfileSetup = () => {
 
                 {/* Interests Section */}
                 {availableInterests.length > 0 && (
-                    <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
+                    <section className="bg-white rounded-3xl p-4 sm:p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
                         <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                             Interests
@@ -906,7 +910,7 @@ const ProfileSetup = () => {
                 )}
 
                 {/* Intent Section */}
-                <section className="bg-white rounded-[2rem] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
+                <section className="bg-white rounded-3xl p-4 sm:p-6 shadow-[0_2px_20px_rgba(0,0,0,0.02)] border border-slate-100">
                     <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
                         <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                         Relationship Goals <span className="text-rose-500">*</span>
@@ -921,7 +925,7 @@ const ProfileSetup = () => {
                                 aria-pressed={selected}
                                 onClick={() => toggleIntent(intent)}
                                 className={`px-5 py-3 rounded-xl text-sm font-bold border transition-all active:scale-95 touch-manipulation shadow-sm ${selected
-                                    ? 'bg-gradient-to-br from-rose-500 to-red-500 border-transparent text-white shadow-rose-200 shadow-md'
+                                    ? 'bg-brand-primary border-transparent text-white'
                                     : 'bg-white border-slate-200 text-slate-600 hover:border-rose-200'
                                     }`}
                             >
@@ -952,9 +956,10 @@ const ProfileSetup = () => {
                         Delete Account Permanently
                     </button>
 
-                    <Link to="/terms" className="block text-center text-xs text-slate-400 font-semibold hover:text-slate-600 py-2">
-                        Terms & Conditions • Privacy Policy
-                    </Link>
+                    <div className="flex justify-center gap-4 py-2 text-sm text-slate-600 underline">
+                        <Link to="/terms">Terms & Conditions</Link>
+                        <Link to="/privacy">Privacy Policy</Link>
+                    </div>
                 </div>
             </div>
         </div>
