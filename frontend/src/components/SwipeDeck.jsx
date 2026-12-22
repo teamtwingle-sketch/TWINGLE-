@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
-import { Heart, X, Undo, Zap, MapPin, Info, Check, Instagram, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Heart, X, Undo, Zap, MapPin, Check, Instagram, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getMediaUrl, DEFAULT_CARD_PLACEHOLDER } from '../api/client';
 
 export const SwipeCard = ({ user, onSwipe, onTap, active }) => {
@@ -85,7 +85,6 @@ export const SwipeCard = ({ user, onSwipe, onTap, active }) => {
                     <div className="flex items-center gap-2 mb-1">
                         <h2 className="text-[32px] font-bold leading-tight tracking-tight truncate">{user.first_name || 'Someone'}{user.age ? `, ${user.age}` : ''}</h2>
                         {user.is_verified && <div className="bg-blue-500 text-white rounded-full p-1 border-2 border-white shadow-sm"><Check size={12} strokeWidth={4} /></div>}
-                        <Info className="ml-auto shrink-0" size={24} aria-hidden="true" />
                     </div>
                     <div className="flex items-center gap-1.5 text-white mt-2">
                         <div className="bg-black/30 backdrop-blur-md p-1 rounded-full text-white/90">
